@@ -289,7 +289,7 @@ pub fn explain(tool: Tool, exit_code: Option<i32>, log_tail: &[String], signed_i
         return SIGN_IN_REJECTED.into();
     }
     // Said before the general "Invalid data" that ends the log.
-    if log_tail.iter().any(|l| l.contains(crate::media::NO_INDEX)) {
+    if tool != Tool::Untrunc && log_tail.iter().any(|l| l.contains(crate::media::NO_INDEX)) {
         return crate::media::cut_off_message();
     }
     if tool == Tool::Untrunc
@@ -468,6 +468,13 @@ mod tests {
         .map(String::from);
         let message = explain(Tool::Ffmpeg, Some(1), &log, false);
         assert!(message.contains("looks cut off"), "{message}");
+    }
+
+    #[test]
+    fn a_failed_repair_isnt_told_to_try_repair() {
+        let log = ["moov atom not found", "Assertion failed"].map(String::from);
+        let message = explain(Tool::Untrunc, Some(3), &log, false);
+        assert!(!message.contains("try Repair"), "{message}");
     }
 
     #[test]

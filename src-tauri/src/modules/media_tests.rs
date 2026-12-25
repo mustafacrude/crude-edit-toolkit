@@ -65,9 +65,12 @@ fn tool_path(tool: Tool) -> PathBuf {
 
 /// A folder of its own for one test, deleted afterwards. The name has a space,
 /// an apostrophe, a percent sign and letters from outside Western alphabets,
-/// so every test also checks that file names survive. Scratch files go in a plain
-/// folder beside it, as they do in the app: on Windows exiftool can't open its
-/// argument file under a name outside the system code page.
+/// so every test also checks that file names survive.
+///
+/// Scratch files go in a plain folder beside it, which hides one known bug: on
+/// Windows exiftool can't open its argument file, or start at all, under a folder
+/// outside the system code page. The app's own folders are in the user's profile,
+/// so image tools fail for a user name like that.
 struct Folder(PathBuf, PathBuf);
 
 impl Folder {
@@ -510,7 +513,7 @@ fn a_cut_off_recording_is_named_as_one() {
     std::fs::write(&cut, &bytes[..bytes.len() / 2]).unwrap();
     let error = f.run("remux", &[&cut], Value::Null).unwrap_err();
     assert!(
-        error.contains("cut off") && error.contains("Repair"),
+        error.contains("cut off") && error.contains("Repair") == cfg!(windows),
         "{error}"
     );
 }

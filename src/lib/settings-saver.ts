@@ -15,14 +15,15 @@ export function createSaver<T extends object>(
 
   /** `initial` is what's stored before the first change. Resolves to an error message, or null. */
   return (initial: () => T, patch: Partial<T>): Promise<string | null> => {
-    const base = () => stored ?? initial();
-    const showAll = () => show(Object.assign({}, base(), ...waiting));
+    // Read once, before anything unsaved is shown: `initial` may follow the screen.
+    const base = (stored ??= initial());
+    const showAll = () => show(Object.assign({}, stored ?? base, ...waiting));
     waiting.push(patch);
     showAll();
     const run = last.then(async () => {
       let error: string | null = null;
       try {
-        stored = await save({ ...base(), ...patch });
+        stored = await save({ ...(stored ?? base), ...patch });
       } catch (e) {
         error = String(e);
       }

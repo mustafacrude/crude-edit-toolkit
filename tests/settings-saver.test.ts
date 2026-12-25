@@ -51,3 +51,15 @@ test("a refused change is undone, and only that one", async () => {
   assert.deepEqual(s.shown(), { a: 0, b: 1 });
   assert.deepEqual(s.stored(), { a: 0, b: 1 });
 });
+
+test("a refused first change doesn't stick once the screen has caught up", async () => {
+  const s = setup();
+  const first = s.save(s.shown, { a: 1 });
+  await s.answer(false);
+  assert.equal(await first, "no");
+  assert.deepEqual(s.shown(), { a: 0, b: 0 });
+  const second = s.save(s.shown, { b: 1 });
+  await s.answer();
+  assert.equal(await second, null);
+  assert.deepEqual(s.stored(), { a: 0, b: 1 });
+});

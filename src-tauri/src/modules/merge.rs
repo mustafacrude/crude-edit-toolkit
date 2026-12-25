@@ -10,7 +10,7 @@ use super::schema::Field;
 use super::{Category, JobInput, Lane, Module, Plan, PlanContext, Step, remux};
 use crate::encode::{self, EncodeSettings};
 use crate::encoders::{self, Codec};
-use crate::media::{self, MediaInfo, Stream};
+use crate::media::{self, MediaInfo, Stream, codec_label};
 use crate::progress::{FFMPEG_PROGRESS_ARGS, ProgressKind};
 use crate::timecode::{parse_time, secs, time_text};
 use crate::tools::Tool;
@@ -208,7 +208,8 @@ impl Module for TrimMerge {
         };
         // Same streams as the first file, audio Premiere can't read made AAC. None
         // when they don't match, or can't go into an MP4 without re-encoding.
-        let joined_as_is = same_shape(&parts)
+        let matching = same_shape(&parts);
+        let joined_as_is = matching
             .then(|| {
                 if as_is {
                     remux::stream_args(&first.info)
@@ -344,8 +345,13 @@ impl Module for TrimMerge {
                 args.extend(encode::audio_args(&settings));
             }
             format!(
-                "Merging, re-encoding with {} (the files don't match)",
-                encoders::label(&encoder)
+                "Merging, re-encoding with {} ({})",
+                encoders::label(&encoder),
+                if matching {
+                    format!("{} can't go into an MP4", codec_label(video.codec()))
+                } else {
+                    "the files don't match".into()
+                }
             )
         };
 
