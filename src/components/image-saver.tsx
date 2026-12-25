@@ -12,6 +12,7 @@ import {
 import { useState } from "react";
 import { fileName } from "@/lib/format";
 import { useSettings } from "@/lib/settings";
+import { isLink } from "@/lib/pasted";
 import {
   saveImageLink,
   savedImageAction,
@@ -24,7 +25,6 @@ import { useThumbnail } from "@/components/thumb";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-const isLink = (s: string) => /^https?:\/\/\S+$/i.test(s.trim());
 
 export interface ImageSaver {
   saving: number;

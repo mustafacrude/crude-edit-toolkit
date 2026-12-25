@@ -11,6 +11,7 @@ import { bytes } from "@/lib/format";
 import { START_FAILED, useJobs } from "@/lib/jobs";
 import { PAGE_FRAME } from "@/lib/page";
 import { useSettings } from "@/lib/settings";
+import { isLink } from "@/lib/pasted";
 import {
   fetchLinkInfo,
   linkNoun,
@@ -33,7 +34,6 @@ import {
 } from "@/components/ui/native-select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
-const isLink = (s: string) => /^https?:\/\/\S+$/i.test(s.trim());
 
 type Fetch =
   | { state: "idle" }

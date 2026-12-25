@@ -7,7 +7,7 @@ use super::{Category, JobInput, Lane, Module, Plan, PlanContext, Step, opt_str};
 use crate::encode;
 use crate::media;
 use crate::progress::{FFMPEG_PROGRESS_ARGS, ProgressKind};
-use crate::timecode::file_stamp;
+use crate::timecode::time_text;
 use crate::tools::Tool;
 
 pub struct Compress;
@@ -108,7 +108,7 @@ impl Module for Compress {
         if video_kbps < 150.0 {
             return Err(format!(
                 "At {} long this won't fit in {target_mb} MB and still be watchable. Clip it shorter first, or choose a bigger size.",
-                file_stamp(duration).replace('-', ":")
+                time_text(duration)
             ));
         }
 

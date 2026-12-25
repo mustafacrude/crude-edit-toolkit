@@ -1,7 +1,7 @@
 import { Check, Film, LoaderCircle, Wrench } from "lucide-react";
 import { useRef, useState } from "react";
 import { useAppNav } from "@/lib/app-nav";
-import { bytes, clock } from "@/lib/format";
+import { bytes, clock, fileName } from "@/lib/format";
 import { useIntakeSink } from "@/lib/intake";
 import { START_FAILED, useJobs } from "@/lib/jobs";
 import {
@@ -20,8 +20,6 @@ type Row =
   | { path: string; name: string; state: "loading" }
   | { path: string; name: string; state: "ready"; inspection: Inspection }
   | { path: string; name: string; state: "error"; error: string };
-
-const fileName = (p: string) => p.split(/[\\/]/).pop() ?? p;
 
 /** The one fix this file should get, or null when Premiere can use it as it is. */
 const fixFor = (ins: Inspection) =>
@@ -202,7 +200,13 @@ export function FixVideoFlow() {
           </Button>
           {!checking &&
             fixes.length === 0 &&
-            rows.some((r) => r.state === "ready") && (
+            rows.some((r) => r.state === "ready") &&
+            !rows.some(
+              (r) =>
+                r.state === "ready" &&
+                r.inspection.kind !== "image" &&
+                r.inspection.findings.some((f) => f.severity === "warn"),
+            ) && (
               <span className="text-[13px] text-muted-foreground">
                 Nothing here needs fixing.
               </span>

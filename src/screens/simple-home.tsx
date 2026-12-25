@@ -11,6 +11,7 @@ import { useAppNav } from "@/lib/app-nav";
 import { ago, fileName } from "@/lib/format";
 import { useJobs } from "@/lib/jobs";
 import type { Screen } from "@/lib/nav";
+import { isLink } from "@/lib/pasted";
 import {
   isImageLink,
   openJobOutput,
@@ -50,7 +51,6 @@ const CHOICES: Choice[] = [
   },
 ];
 
-const isLink = (s: string) => /^https?:\/\/\S+$/i.test(s.trim());
 /** "Recently finished" looks back this far. */
 const RECENT_MS = 24 * 60 * 60 * 1000;
 

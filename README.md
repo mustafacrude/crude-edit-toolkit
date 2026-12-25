@@ -56,7 +56,7 @@ Checks:
 
 ```
 cd src-tauri && cargo test && cargo clippy --all-targets
-npx tsc --noEmit
+npx tsc --noEmit && npm test
 ```
 
 Build the Windows installer yourself (needs the updater signing key; see [docs/releasing.md](docs/releasing.md)):

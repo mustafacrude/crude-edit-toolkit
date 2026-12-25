@@ -12,7 +12,7 @@ use crate::encode::{self, EncodeSettings};
 use crate::encoders::{self, Codec};
 use crate::media::{self, MediaInfo, Stream};
 use crate::progress::{FFMPEG_PROGRESS_ARGS, ProgressKind};
-use crate::timecode::{file_stamp, parse_time, secs};
+use crate::timecode::{parse_time, secs, time_text};
 use crate::tools::Tool;
 
 pub struct TrimMerge;
@@ -178,7 +178,7 @@ impl Module for TrimMerge {
                 return Err(format!(
                     "File {}: the start is after the video ends ({}).",
                     i + 1,
-                    file_stamp(duration).replace('-', ":")
+                    time_text(duration)
                 ));
             }
             parts.push(Part {

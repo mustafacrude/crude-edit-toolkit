@@ -11,7 +11,7 @@ use crate::encode::{self, EncodeSettings};
 use crate::encoders::{self, Codec};
 use crate::media;
 use crate::progress::{FFMPEG_PROGRESS_ARGS, ProgressKind};
-use crate::timecode::{file_stamp, parse_ranges, secs};
+use crate::timecode::{file_stamp, parse_ranges, secs, time_text};
 use crate::tools::Tool;
 
 pub struct Clip;
@@ -76,7 +76,7 @@ impl Module for Clip {
             return Err(format!(
                 "Line {} starts after the video ends ({}).",
                 i + 1,
-                file_stamp(duration).replace('-', ":")
+                time_text(duration)
             ));
         }
 

@@ -81,6 +81,11 @@ pub fn file_stamp(v: f64) -> String {
     format!("{:02}-{:02}-{:02}", s / 3600, s % 3600 / 60, s % 60)
 }
 
+/// For messages: 3730 → "01:02:10".
+pub fn time_text(v: f64) -> String {
+    file_stamp(v).replace('-', ":")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

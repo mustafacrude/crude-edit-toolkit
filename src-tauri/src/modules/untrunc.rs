@@ -5,8 +5,6 @@
 //!
 //! untrunc is downloaded on request rather than bundled (see untrunc_update.rs).
 
-use std::path::Path;
-
 use super::schema::Field;
 use super::{Category, JobInput, Lane, Module, Plan, PlanContext, Step, opt_str};
 use crate::media;
@@ -148,12 +146,6 @@ fn reference_file(raw: &str) -> Result<std::path::PathBuf, String> {
         }
         Err(e) => Err(format!("The working example: {e}")),
     }
-}
-
-#[allow(dead_code)]
-fn _extension_check(path: &Path) -> bool {
-    path.extension()
-        .is_some_and(|e| EXTENSIONS.contains(&e.to_string_lossy().to_lowercase().as_str()))
 }
 
 #[cfg(test)]

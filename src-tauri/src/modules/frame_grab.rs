@@ -4,7 +4,7 @@ use super::schema::{Field, choice};
 use super::{Category, JobInput, Lane, Module, Plan, PlanContext, Step, opt_lines, opt_str};
 use crate::media;
 use crate::progress::ProgressKind;
-use crate::timecode::{file_stamp, parse_time, secs};
+use crate::timecode::{file_stamp, parse_time, secs, time_text};
 use crate::tools::Tool;
 
 pub struct FrameGrab;
@@ -80,7 +80,7 @@ impl Module for FrameGrab {
             return Err(format!(
                 "Line {} is after the video ends ({}).",
                 i + 1,
-                file_stamp(duration).replace('-', ":")
+                time_text(duration)
             ));
         }
         let webp = opt_str(options, "format", "png") == "webp";
@@ -139,7 +139,7 @@ impl Module for FrameGrab {
             }
             args.push(output.display().to_string());
             plan.steps.push(Step {
-                label: format!("Grabbing {}", file_stamp(*t).replace('-', ":")),
+                label: format!("Grabbing {}", time_text(*t)),
                 tool: Tool::Ffmpeg,
                 args,
                 progress: ProgressKind::None,

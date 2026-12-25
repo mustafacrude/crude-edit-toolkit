@@ -9,6 +9,7 @@ import { useAppNav } from "@/lib/app-nav";
 import { useIntakeSink } from "@/lib/intake";
 import { START_FAILED, useJobs } from "@/lib/jobs";
 import { useSettings } from "@/lib/settings";
+import { isLink } from "@/lib/pasted";
 import {
   fetchLinkInfo,
   linkNoun,
@@ -25,7 +26,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FlowFrame, FlowProgress, OptionCards } from "@/screens/simple/flow";
 
-const isLink = (s: string) => /^https?:\/\/\S+$/i.test(s.trim());
 
 type Lookup =
   | { state: "idle" }
