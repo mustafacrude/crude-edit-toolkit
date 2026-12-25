@@ -7,7 +7,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { useAppNav } from "@/lib/app-nav";
 import { useIntakeSink } from "@/lib/intake";
-import { useJobs } from "@/lib/jobs";
+import { START_FAILED, useJobs } from "@/lib/jobs";
 import { useSettings } from "@/lib/settings";
 import {
   fetchLinkInfo,
@@ -44,7 +44,7 @@ type Count = (typeof COUNTS)[number];
 export function DownloadFlow() {
   const { downloadUrl, openSettings } = useAppNav();
   const { settings } = useSettings();
-  const { start } = useJobs();
+  const { start, error: startError } = useJobs();
   const [url, setUrl] = useState(downloadUrl);
   const [lookup, setLookup] = useState<Lookup>({ state: "idle" });
   const [count, setCount] = useState<Count>("5");
@@ -120,12 +120,13 @@ export function DownloadFlow() {
       options,
     );
     if (started.length === 0)
-      setError("Couldn't start the download. Try again.");
+      setError(START_FAILED);
     else setIds(started);
   };
 
   const again = () => {
     setIds(null);
+    setError(null);
     setUrl("");
     setLookup({ state: "idle" });
     setChat(false);
@@ -374,7 +375,11 @@ export function DownloadFlow() {
               {list ? "Download them" : "Download"}
             </Button>
           </div>
-          {error && <p className="text-[13px] text-status-error">{error}</p>}
+          {error && (
+            <p className="text-[13px] text-status-error">
+              {error === START_FAILED ? (startError ?? error) : error}
+            </p>
+          )}
         </div>
       )}
     </FlowFrame>

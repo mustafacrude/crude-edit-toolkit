@@ -2,8 +2,10 @@
 //! M4A for reference.
 
 use super::schema::{Field, choice};
-use super::{Category, JobInput, Lane, Module, Plan, PlanContext, Step, file_label, opt_str};
-use crate::media;
+use super::{
+    Category, JobInput, Lane, Module, Plan, PlanContext, Step, Suggestion, file_label, opt_str,
+};
+use crate::media::{self, MediaInfo, codec_label};
 use crate::progress::{FFMPEG_PROGRESS_ARGS, ProgressKind};
 use crate::tools::Tool;
 
@@ -53,6 +55,21 @@ impl Module for AudioExtract {
                 help: None,
             },
         ]
+    }
+
+    /// Suggested for a sound file Premiere can't read, such as a downloaded Opus.
+    fn suggest(&self, info: &MediaInfo) -> Option<Suggestion> {
+        if info.is_image() || info.video().next().is_some() {
+            return None;
+        }
+        let codec = info.audio().find(|a| !media::premiere_hears(a.codec()))?;
+        Some(Suggestion {
+            reason: format!(
+                "Saves the {} audio as a WAV, which Premiere reads. Takes seconds.",
+                codec_label(codec.codec())
+            ),
+            priority: 90,
+        })
     }
 
     fn plan(

@@ -77,7 +77,11 @@ impl Module for FrameGrab {
         if let Some(duration) = info.duration
             && let Some((i, _)) = times.iter().enumerate().find(|(_, t)| **t >= duration)
         {
-            return Err(format!("Line {} is after the video ends.", i + 1));
+            return Err(format!(
+                "Line {} is after the video ends ({}).",
+                i + 1,
+                file_stamp(duration).replace('-', ":")
+            ));
         }
         let webp = opt_str(options, "format", "png") == "webp";
 

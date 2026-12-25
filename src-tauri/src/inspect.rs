@@ -722,6 +722,27 @@ mod tests {
     }
 
     #[test]
+    fn sound_premiere_cant_read_comes_with_a_fix() {
+        for audio in ["aac", "mp3", "pcm_s16le", "opus", "vorbis", "flac"] {
+            let info = MediaInfo {
+                format_name: Some("ogg".into()),
+                streams: vec![stream(0, "audio", audio)],
+                ..Default::default()
+            };
+            let warned = findings(&info, Kind::Audio, C2pa::Unknown, "x")
+                .iter()
+                .any(|f| f.severity == Severity::Warn);
+            let fixes: Vec<_> = modules::all()
+                .iter()
+                .filter(|m| m.suggest(&info).is_some_and(|s| s.priority >= 50))
+                .map(|m| m.id())
+                .collect();
+            let expected: &[&str] = if warned { &["audio-extract"] } else { &[] };
+            assert_eq!(fixes, expected, "{audio}");
+        }
+    }
+
+    #[test]
     fn clean_mp4() {
         let info = MediaInfo {
             format_name: Some("mov,mp4,m4a,3gp,3g2,mj2".into()),
@@ -748,7 +769,10 @@ mod tests {
         let all = expand(vec![path(dir.join("a.mp4")), path(dir.clone())], None);
         let videos = expand(vec![path(dir.clone())], Some("video"));
         std::fs::remove_dir_all(&dir).unwrap();
-        assert_eq!(all.files, [path(dir.join("a.mp4")), path(dir.join("b.PNG"))]);
+        assert_eq!(
+            all.files,
+            [path(dir.join("a.mp4")), path(dir.join("b.PNG"))]
+        );
         assert_eq!(videos.files, [path(dir.join("a.mp4"))]);
     }
 

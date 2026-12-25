@@ -94,7 +94,11 @@ export function ToolsScreen({ category }: { category: keyof typeof SCREENS }) {
     const { files: found, skipped } = await expandPaths([dir], category).catch(
       () => ({ files: [], skipped: 0 }),
     );
-    setNotice(skippedNotice(found.length, skipped));
+    setNotice(
+      found.length === 0
+        ? `There are no ${screen.noun[1]} in that folder.`
+        : skippedNotice(found.length, skipped),
+    );
     add(found);
   };
 
@@ -293,8 +297,9 @@ function ToolPanel({
   useEffect(() => remember(tool.id, tool.schema, values), [tool, values]);
 
   const run = async () => {
-    await start(tool.id, files, toOptions(tool.schema, values, files));
-    setQueued(true);
+    const ids = await start(tool.id, files, toOptions(tool.schema, values, files));
+    // If nothing started, the reason shows below and the button stays ready.
+    setQueued(ids.length > 0);
   };
   const runLabel = tool.combinesInputs
     ? `Merge ${files.length} files`

@@ -6,7 +6,7 @@ import { IntakeList } from "@/components/intake-list";
 import { Button } from "@/components/ui/button";
 
 export function ProHome() {
-  const { items, addPaths, clear } = useIntake();
+  const { items, notice, addPaths, clear } = useIntake();
   const compact = items.length > 0;
 
   const browse = async () => addPaths(await pickFiles().catch(() => []));
@@ -53,6 +53,7 @@ export function ProHome() {
           </p>
         )}
       </section>
+      {!compact && notice && <IntakeList hideClear />}
       {compact && (
         <>
           <div className="flex items-baseline justify-between">

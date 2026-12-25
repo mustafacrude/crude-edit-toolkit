@@ -12,7 +12,7 @@ import { useEffect, useState } from "react";
 import { useAppNav } from "@/lib/app-nav";
 import { bytes, clock, fileName, siteName } from "@/lib/format";
 import type { IntakeItem } from "@/lib/intake";
-import { useJobs } from "@/lib/jobs";
+import { START_FAILED, useJobs } from "@/lib/jobs";
 import {
   fetchLinkInfo,
   isImageLink,
@@ -88,10 +88,11 @@ export function IntakeCard({
 /** A pasted link: fetches its details, then offers a one-click download with the defaults. */
 function LinkCard({ url, onRemove }: { url: string; onRemove: () => void }) {
   const { openDownload } = useAppNav();
-  const { start } = useJobs();
+  const { start, error: startError } = useJobs();
   const [info, setInfo] = useState<LinkInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [queued, setQueued] = useState(false);
+  const [startFailed, setStartFailed] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -106,12 +107,16 @@ function LinkCard({ url, onRemove }: { url: string; onRemove: () => void }) {
   const download = async () => {
     if (!info) return;
     setQueued(true);
-    await start("download", [url], {
+    const ids = await start("download", [url], {
       ...(info.audioOnly
         ? { quality: "audio" }
         : { quality: "premiere", ...PREMIERE_SAFE_IF_NEEDED }),
       ...linkOptions(info),
     } satisfies DownloadOptions);
+    if (ids.length === 0) {
+      setQueued(false);
+      setStartFailed(true);
+    }
   };
 
   // One click is fine for a playlist of known size; a channel, or a list too
@@ -155,7 +160,11 @@ function LinkCard({ url, onRemove }: { url: string; onRemove: () => void }) {
           Looking up the link…
         </p>
       )}
-      {error && <p className="text-[13px] text-status-error">{error}</p>}
+      {(error || startFailed) && (
+        <p className="text-[13px] text-status-error">
+          {error ?? startError ?? START_FAILED}
+        </p>
+      )}
       {info && <LinkSummary info={info} onOpenLink={openDownload} />}
       <div className="flex flex-wrap gap-2">
         {oneClick && (
@@ -389,7 +398,8 @@ function InspectionView({
       )}
       {ins.suggestions.length === 0 && problems.length > 0 && (
         <p className="text-xs text-muted-foreground">
-          The tools that fix this arrive in a later update.
+          None of the one-click fixes fit this file. Try Re-encode on the Video
+          screen.
         </p>
       )}
 
@@ -435,11 +445,14 @@ function Recommended({
   suggestion: Suggestion;
   fix: boolean;
 }) {
-  const { start } = useJobs();
+  const { start, error: startError } = useJobs();
   const [queued, setQueued] = useState(false);
+  const [startFailed, setStartFailed] = useState(false);
   const run = async () => {
     setQueued(true);
-    await start(s.module, [path]);
+    const ids = await start(s.module, [path]);
+    setQueued(ids.length > 0);
+    setStartFailed(ids.length === 0);
   };
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-[10px] bg-primary-soft p-3">
@@ -462,6 +475,11 @@ function Recommended({
           "Run"
         )}
       </Button>
+      {startFailed && (
+        <p className="basis-full text-xs text-status-error">
+          {startError ?? START_FAILED}
+        </p>
+      )}
     </div>
   );
 }
@@ -485,7 +503,8 @@ function OtherTool({
       className="bg-transparent font-normal text-muted-foreground"
       onClick={async () => {
         setQueued(true);
-        await start(s.module, [path]);
+        const ids = await start(s.module, [path]);
+        setQueued(ids.length > 0);
       }}
     >
       {queued && <Check />}

@@ -197,7 +197,7 @@ export function SimpleHome({
                     <Button
                       size="xs"
                       variant="outline"
-                      onClick={() => void openJobOutput(job.id).catch(() => {})}
+                      onClick={() => void openJobOutput(job.id).catch((e) => setError(String(e)))}
                     >
                       Open
                     </Button>

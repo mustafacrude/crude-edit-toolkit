@@ -4,7 +4,7 @@ import { IntakeCard } from "@/components/inspection-card";
 /** The cards for everything dropped or pasted, newest first. */
 export function IntakeList({ hideClear = false }: { hideClear?: boolean }) {
   const { items, notice, remove, clear } = useIntake();
-  if (items.length === 0) return null;
+  if (items.length === 0 && !notice) return null;
   return (
     <div className="flex flex-col gap-3">
       {notice && <p className="text-[13px] text-status-warn">{notice}</p>}

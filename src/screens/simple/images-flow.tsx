@@ -1,7 +1,7 @@
 import { Image as ImageIcon } from "lucide-react";
 import { useState } from "react";
 import { useIntakeSink } from "@/lib/intake";
-import { useJobs } from "@/lib/jobs";
+import { START_FAILED, useJobs } from "@/lib/jobs";
 import { expandPaths, pickFiles, pickFolder, skippedNotice } from "@/lib/tauri";
 import { ImageSaverPanel, useImageSaver } from "@/components/image-saver";
 import { Thumb } from "@/components/thumb";
@@ -38,7 +38,7 @@ const TASKS: Record<Task, { module: string; label: string; body: string }> = {
 
 /** Simple mode: choose images (or a folder of them), choose what to do, press the button. */
 export function ImagesFlow() {
-  const { start } = useJobs();
+  const { start, error: startError } = useJobs();
   const [paths, setPaths] = useState<string[]>([]);
   const [task, setTask] = useState<Task>("png");
   const [ids, setIds] = useState<string[] | null>(null);
@@ -91,13 +91,15 @@ export function ImagesFlow() {
         ? { quality: 85, lossless: false, strip: true }
         : undefined,
     );
-    if (started.length === 0) setError("Couldn't start. Try again.");
+    if (started.length === 0) setError(START_FAILED);
     else setIds(started);
   };
 
   const again = () => {
     setPaths([]);
     setIds(null);
+    setError(null);
+    setNotice(null);
   };
 
   if (ids) {
@@ -180,7 +182,11 @@ export function ImagesFlow() {
           </div>
         </div>
       )}
-      {error && <p className="text-[13px] text-status-error">{error}</p>}
+      {error && (
+        <p className="text-[13px] text-status-error">
+          {error === START_FAILED ? (startError ?? error) : error}
+        </p>
+      )}
       {notice && <p className="text-[13px] text-status-warn">{notice}</p>}
 
       {paths.length === 0 && (

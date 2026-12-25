@@ -138,7 +138,7 @@ const PATTERNS: &[(&str, &str, Hint)] = &[
     ),
     (
         "Invalid data found when processing input",
-        "This file looks damaged or isn't a format the toolkit can read.",
+        "This file looks damaged or isn't a format the toolkit can read. Check that it plays in a video player; if not, copy or download it again.",
         Hint::None,
     ),
     (
@@ -177,7 +177,11 @@ const PATTERNS: &[(&str, &str, Hint)] = &[
         "This site wants you signed in to download this. Turn on sign-in (in Settings) and try again.",
         Hint::SignIn,
     ),
-    ("Private video", "This video is private.", Hint::None),
+    (
+        "Private video",
+        "This video is private. If your account has been given access, turn on sign-in (in Settings) and try again.",
+        Hint::SignIn,
+    ),
     (
         "This live event will begin in",
         "This is a live stream that hasn't started yet. Try again once it has started.",
@@ -210,7 +214,7 @@ const PATTERNS: &[(&str, &str, Hint)] = &[
     ),
     (
         "Unsupported URL",
-        "The toolkit doesn't know how to download from this site.",
+        "The toolkit can't find a video at this link. Check that it opens the video's own page; some sites aren't supported.",
         Hint::None,
     ),
     (
@@ -324,11 +328,11 @@ pub fn explain(tool: Tool, exit_code: Option<i32>, log_tail: &[String], signed_i
     }
     match exit_code {
         Some(code) => format!(
-            "{} stopped with an error (code {code}). The log has the details.",
+            "{} stopped with an error (code {code}). Retry; if it happens again, the job's log has the details.",
             tool.name()
         ),
         None => format!(
-            "{} stopped unexpectedly. The log has the details.",
+            "{} stopped unexpectedly. Retry; if it happens again, the job's log has the details.",
             tool.name()
         ),
     }
@@ -430,7 +434,7 @@ mod tests {
         assert!(explain(Tool::Ffmpeg, Some(1), &tail, false).starts_with("The drive is full"));
         assert_eq!(
             explain(Tool::Ffmpeg, Some(1), &[], false),
-            "ffmpeg stopped with an error (code 1). The log has the details."
+            "ffmpeg stopped with an error (code 1). Retry; if it happens again, the job's log has the details."
         );
         let tail = vec!["ERROR: [twitch:vod] v123456: Something new went wrong".to_string()];
         assert_eq!(
@@ -623,7 +627,13 @@ mod tests {
         let low = "Only 400 MB is free on D:\\, where this job saves files. Free up some space, then retry.";
         assert!(fix_for(low, &make("download")).is_some());
         assert_eq!(fix_for(low, &make("proxy")), None);
-        assert_eq!(fix_for("This video is private.", &make("download")), None);
+        assert_eq!(
+            fix_for(
+                "This video isn't available where you are.",
+                &make("download")
+            ),
+            None
+        );
         assert_eq!(
             fix_for(
                 "ffmpeg is missing from the app folder. Reinstall the app to restore it.",
@@ -649,6 +659,18 @@ mod tests {
             serde_json::to_value(Fix::RetryWithSignIn).unwrap(),
             serde_json::json!({"kind": "retryWithSignIn"})
         );
+    }
+
+    #[test]
+    fn a_private_video_offers_sign_in() {
+        let line = "ERROR: [youtube] x: Private video. Sign in if you've been granted access to this video";
+        let message = explain(Tool::YtDlp, Some(1), &tail(line), false);
+        let ctx = FixContext {
+            module: "download",
+            signed_in: false,
+            sign_in_ready: true,
+        };
+        assert_eq!(fix_for(&message, &ctx), Some(Fix::RetryWithSignIn));
     }
 
     #[test]

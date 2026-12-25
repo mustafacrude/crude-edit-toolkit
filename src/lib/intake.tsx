@@ -47,7 +47,7 @@ interface IntakeState {
   items: IntakeItem[];
   /** True while files are being dragged over the window. */
   dragging: boolean;
-  /** Something the person should know about the last drop (a folder too big to show in full). */
+  /** Something the person should know about the last drop (a folder too big to show in full, or with nothing to use). */
   notice: string | null;
   addPaths: (paths: string[], options?: { toHome?: boolean }) => Promise<void>;
   /** A screen that wants drops and pastes itself, instead of Home's cards. Null to stop. */
@@ -93,8 +93,15 @@ export function IntakeProvider({
         skipped: 0,
       }));
       const paths = expanded.files;
-      setNotice(skippedNotice(paths.length, expanded.skipped));
-      if (paths.length === 0) return;
+      setNotice(
+        paths.length === 0
+          ? "There are no videos, images or audio files in what you added."
+          : skippedNotice(paths.length, expanded.skipped),
+      );
+      if (paths.length === 0) {
+        arrive.current(); // Home shows the notice
+        return;
+      }
       const fresh = paths.map((path) => ({
         key: newKey(),
         type: "file" as const,
@@ -156,6 +163,7 @@ export function IntakeProvider({
             (item) => item.type !== "link" || !urls.includes(item.url),
           ),
         ]);
+        setNotice(null);
         arrive.current();
       }
       void addPaths(paths);

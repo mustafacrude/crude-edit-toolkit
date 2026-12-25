@@ -8,7 +8,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { useAppNav } from "@/lib/app-nav";
 import { bytes } from "@/lib/format";
-import { useJobs } from "@/lib/jobs";
+import { START_FAILED, useJobs } from "@/lib/jobs";
 import { PAGE_FRAME } from "@/lib/page";
 import { useSettings } from "@/lib/settings";
 import {
@@ -48,7 +48,7 @@ const SOUND_QUALITIES: DownloadOptions["quality"][] = ["audio", "mp3", "wav"];
 export function Download() {
   const { downloadUrl, navigate } = useAppNav();
   const { settings } = useSettings();
-  const { start } = useJobs();
+  const { start, error: startError } = useJobs();
   const [url, setUrl] = useState(downloadUrl);
   const [fetched, setFetched] = useState<Fetch>({ state: "idle" });
   const [signIn, setSignIn] = useState(false);
@@ -193,8 +193,9 @@ export function Download() {
       setError('The "from" date is after the "to" date.');
       return;
     }
-    await start("download", [url.trim()], options);
-    setQueued(true);
+    const ids = await start("download", [url.trim()], options);
+    if (ids.length > 0) setQueued(true);
+    else setError(START_FAILED);
   };
 
   // What each quality choice gets, with this link's real numbers once it's checked.
@@ -795,7 +796,11 @@ export function Download() {
                   : "Download"}
         </Button>
       </div>
-      {error && <p className="-mt-2 text-[13px] text-status-error">{error}</p>}
+      {error && (
+        <p className="-mt-2 text-[13px] text-status-error">
+          {error === START_FAILED ? (startError ?? error) : error}
+        </p>
+      )}
     </div>
   );
 }

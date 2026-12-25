@@ -12,6 +12,9 @@ import {
 
 export const ACTIVE: ReadonlySet<JobStatus> = new Set(["queued", "running"]);
 
+/** Shown when nothing started and the backend gave no reason. */
+export const START_FAILED = "Couldn't start. Try again.";
+
 interface JobsState {
   /** Newest first. */
   jobs: Job[];

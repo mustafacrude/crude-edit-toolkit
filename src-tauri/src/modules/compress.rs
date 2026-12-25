@@ -100,7 +100,7 @@ impl Module for Compress {
         let duration = info
             .duration
             .filter(|d| *d > 0.0)
-            .ok_or("Couldn't tell how long this video is.")?;
+            .ok_or("This recording doesn't say how long it is, so its size can't be planned. Run Make Premiere-safe on it first, then compress the copy.")?;
         let has_audio = info.audio().next().is_some();
 
         let total_kbps = target_mb * 1_000_000.0 * 8.0 * MARGIN / 1000.0 / duration;

@@ -49,6 +49,7 @@ export function FixButton({
               onStarted?.(await retryJob(job.id));
             } catch (e) {
               setError(String(e));
+            } finally {
               setBusy(false);
             }
           }}
@@ -80,7 +81,8 @@ export function FixButton({
             ...(job.options as object),
             signIn: true,
           });
-          onStarted?.(ids);
+          setBusy(false);
+          if (ids.length > 0) onStarted?.(ids);
         }}
       >
         <LogIn />

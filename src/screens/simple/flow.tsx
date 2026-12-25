@@ -3,9 +3,12 @@ import {
   FolderOpen,
   Play,
   RotateCcw,
+  TriangleAlert,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
+import { flowHeading } from "@/lib/flow-heading";
 import { clock } from "@/lib/format";
 import { ACTIVE, useJobs } from "@/lib/jobs";
 import {
@@ -298,6 +301,9 @@ export function FlowProgress({
     (j) => j.status === "failed" || j.status === "interrupted",
   );
   const done = mine.filter((j) => j.status === "done");
+  const cancelled = mine.filter((j) => j.status === "cancelled").length;
+  const EndIcon =
+    failed.length > 0 ? TriangleAlert : done.length > 0 ? Check : X;
   // The files to show are the last in each chain, not a download the conversion replaced.
   const parents = new Set(mine.map((j) => j.parent));
   const results = done.filter(
@@ -348,25 +354,19 @@ export function FlowProgress({
         <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-3">
           <div className="flex items-center gap-2">
             <span
-              className={`grid size-6 place-items-center rounded-full ${failed.length > 0 ? "bg-status-error/15 text-status-error" : "bg-status-ok/15 text-status-ok"}`}
+              className={`grid size-6 place-items-center rounded-full ${failed.length > 0 ? "bg-status-error/15 text-status-error" : done.length > 0 ? "bg-status-ok/15 text-status-ok" : "bg-accent text-muted-foreground"}`}
               aria-hidden
             >
-              <Check className="size-3.5" />
+              <EndIcon className="size-3.5" />
             </span>
             <span className="text-[15px] font-semibold">
-              {failed.length === 0
-                ? videos > 1
-                  ? `All ${videos} done`
-                  : mine.length > 1
-                    ? `All ${done.length} done`
-                    : results.length > 0
-                      ? "Done"
-                      : "Finished"
-                : done.length > 0
-                  ? `${done.length} done, ${failed.length} couldn't be finished`
-                  : failed.length > 1
-                    ? `${failed.length} couldn't be finished`
-                    : "That didn't work"}
+              {flowHeading({
+                done: done.length,
+                failed: failed.length,
+                cancelled,
+                results: results.length,
+                videos,
+              })}
             </span>
           </div>
 

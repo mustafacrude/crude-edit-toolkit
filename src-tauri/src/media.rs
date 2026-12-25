@@ -339,6 +339,9 @@ pub fn probe(ffprobe: &Path, file: &Path) -> Result<MediaInfo, String> {
         _ => format!("Couldn't start ffprobe: {e}"),
     })?;
     if !out.status.success() {
+        if std::fs::metadata(file).is_ok_and(|m| m.len() == 0) {
+            return Err("This file is empty: the recording or download never got going, so there's nothing in it to save.".into());
+        }
         // ffprobe says "<full path>: <reason>"; the path is noise in a message.
         let err = String::from_utf8_lossy(&out.stderr);
         if err.contains(NO_INDEX) {

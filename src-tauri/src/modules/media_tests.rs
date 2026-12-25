@@ -516,6 +516,29 @@ fn a_cut_off_recording_is_named_as_one() {
 }
 
 #[test]
+fn an_empty_file_is_called_empty() {
+    let f = Folder::new();
+    let empty = f.0.join("empty.mp4");
+    std::fs::write(&empty, "").unwrap();
+    let error = f.run("remux", &[&empty], Value::Null).unwrap_err();
+    assert!(error.starts_with("This file is empty"), "{error}");
+}
+
+#[test]
+fn a_recording_without_a_length_says_how_to_get_one() {
+    let f = Folder::new();
+    // What browsers' screen recorders write: a stream with no length in it.
+    let live = f.make(
+        "screen.webm",
+        &format!("{VIDEO} -c:v libvpx -deadline realtime -cpu-used 8 -live 1"),
+    );
+    let error = f.run("compress", &[&live], Value::Null).unwrap_err();
+    assert!(error.contains("Make Premiere-safe"), "{error}");
+    let fixed = f.run_one("premiere-safe", &live, Value::Null);
+    f.run_one("compress", &fixed, Value::Null);
+}
+
+#[test]
 fn images_convert_and_strip() {
     let f = Folder::new();
     let photo = f.make(

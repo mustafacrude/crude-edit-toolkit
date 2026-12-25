@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { useAppNav } from "@/lib/app-nav";
 import { bytes, clock } from "@/lib/format";
 import { useIntakeSink } from "@/lib/intake";
-import { useJobs } from "@/lib/jobs";
+import { START_FAILED, useJobs } from "@/lib/jobs";
 import {
   expandPaths,
   inspectFile,
@@ -25,14 +25,14 @@ const fileName = (p: string) => p.split(/[\\/]/).pop() ?? p;
 
 /** The one fix this file should get, or null when Premiere can use it as it is. */
 const fixFor = (ins: Inspection) =>
-  ins.kind === "video"
+  ins.kind !== "image"
     ? (ins.suggestions.find((s) => s.recommended) ?? null)
     : null;
 
 /** Simple mode: choose a video, see what's wrong in plain words, press one button. */
 export function FixVideoFlow() {
   const { navigate } = useAppNav();
-  const { start } = useJobs();
+  const { start, error: startError } = useJobs();
   const [rows, setRows] = useState<Row[]>([]);
   const [ids, setIds] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -116,7 +116,7 @@ export function FixVideoFlow() {
         [...byModule].map(([module, paths]) => start(module, paths)),
       )
     ).flat();
-    if (started.length === 0) setError("Couldn't start. Try again.");
+    if (started.length === 0) setError(START_FAILED);
     else setIds(started);
   };
 
@@ -124,6 +124,8 @@ export function FixVideoFlow() {
     generation.current++;
     setRows([]);
     setIds(null);
+    setError(null);
+    setNotice(null);
   };
 
   if (ids) {
@@ -171,7 +173,11 @@ export function FixVideoFlow() {
           ))}
         </div>
       )}
-      {error && <p className="text-[13px] text-status-error">{error}</p>}
+      {error && (
+        <p className="text-[13px] text-status-error">
+          {error === START_FAILED ? (startError ?? error) : error}
+        </p>
+      )}
       {notice && <p className="text-[13px] text-status-warn">{notice}</p>}
 
       {rows.length > 0 && (
@@ -282,14 +288,14 @@ function ReadyBody({
       </div>
     );
   }
-  if (ins.kind === "audio") {
+  const fix = fixFor(ins);
+  if (ins.kind === "audio" && !fix) {
     return (
       <p className="text-[13px] text-muted-foreground">
-        That's an audio file. Premiere opens these as they are.
+        That's an audio file, and Premiere opens this one as it is.
       </p>
     );
   }
-  const fix = fixFor(ins);
   const problems = ins.findings.filter((f) => f.severity === "warn");
   return (
     <>
@@ -318,6 +324,11 @@ function ReadyBody({
           </span>
           <span className="text-[13px]">{fix.reason}</span>
         </div>
+      ) : problems.length > 0 ? (
+        <p className="text-[13px] text-muted-foreground">
+          None of the one-click fixes fit this file. In Pro mode, Re-encode on
+          the Video screen can convert it.
+        </p>
       ) : (
         <p className="flex items-center gap-2 rounded-[10px] bg-status-ok/10 px-3 py-2.5 text-[13px] font-medium text-status-ok">
           <Check className="size-4" aria-hidden />
