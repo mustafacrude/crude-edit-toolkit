@@ -23,6 +23,7 @@ const args = process.argv.slice(2);
 const pin = args.includes("--pin");
 const target = args.includes("--target") ? args[args.indexOf("--target") + 1] : hostTriple();
 const isWindows = target.includes("windows");
+const isWindowsHost = process.platform === "win32";
 
 function hostTriple() {
   const arch = process.arch === "arm64" ? "aarch64" : "x86_64";
@@ -48,7 +49,10 @@ async function download(url, dest) {
 
 function extract(archive, into) {
   // bsdtar ships with Windows 10+ and macOS and reads both .zip and .tar.gz.
-  execFileSync("tar", ["-xf", archive, "-C", into], { stdio: "inherit" });
+  // Named in full on Windows: in Git Bash, plain "tar" is GNU tar, which reads neither
+  // .zip files nor C:\ paths.
+  const tar = isWindowsHost ? path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar";
+  execFileSync(tar, ["-xf", archive, "-C", into], { stdio: "inherit" });
 }
 
 const manifest = JSON.parse(await readFile(path.join(root, "tools", "manifest.json"), "utf8"));
