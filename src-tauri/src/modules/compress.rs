@@ -128,7 +128,16 @@ impl Module for Compress {
 
         let passlog = ctx.temp_path("x264pass", "log");
         let passlog_prefix = passlog.with_extension("");
-        let rate = format!("{video_kbps}k");
+        // A video that already fits isn't blown up to fill the size. Newer codecs
+        // get twice their bitrate, which is about what H.264 needs to match them.
+        let source_kbps = info.bit_rate.map(|b| {
+            let newer = matches!(video.codec(), "hevc" | "av1" | "vp9");
+            b as f64 / 1000.0 * if newer { 2.0 } else { 1.0 }
+        });
+        let rate = format!(
+            "{}k",
+            source_kbps.map_or(video_kbps, |s| video_kbps.min(s.ceil()))
+        );
         let common = |pass: &str| -> Vec<String> {
             let mut a: Vec<String> = vec![
                 "-hide_banner".into(),

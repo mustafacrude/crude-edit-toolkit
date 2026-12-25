@@ -313,6 +313,7 @@ impl Queue {
         for group in groups {
             let this = Arc::clone(self);
             let opts = options.clone();
+            let raw = group.clone();
             let planned = tauri::async_runtime::spawn_blocking(move || {
                 let mut inputs = Vec::new();
                 for raw in &group {
@@ -402,7 +403,8 @@ impl Queue {
                 }
                 Err((name, reason)) => {
                     job.title = format!("{}: {name}", module.name());
-                    job.inputs = vec![name];
+                    // As given, so Retry works once the reason is gone.
+                    job.inputs = raw;
                     job.status = Status::Failed;
                     job.fix = self.fix_for(&job.module, &job.options, &reason);
                     job.error = Some(reason);
@@ -914,7 +916,7 @@ impl Queue {
                 Status::Queued => {
                     entry.job.status = Status::Cancelled;
                     entry.job.finished_at = Some(now_ms());
-                    Some((entry.job.clone(), entry.work.outputs.clone()))
+                    Some((entry.job.clone(), entry.work.clone()))
                 }
                 Status::Running => {
                     if let Some(tx) = &entry.cancel {
@@ -925,8 +927,12 @@ impl Queue {
                 _ => None,
             }
         };
-        if let Some((job, outputs)) = cancelled {
-            self.release(&outputs);
+        if let Some((job, work)) = cancelled {
+            // It never ran, so its scratch files (a copied sign-in among them) go now.
+            for temp in &work.temp_files {
+                let _ = std::fs::remove_file(temp);
+            }
+            self.release(&work.outputs);
             self.persist(&job);
             self.emit(&job);
         }

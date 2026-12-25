@@ -178,6 +178,16 @@ impl Stream {
     }
 }
 
+/// Video Premiere edits without trouble.
+pub fn premiere_edits(codec: &str) -> bool {
+    matches!(codec, "h264" | "hevc" | "prores" | "dnxhd" | "mpeg2video")
+}
+
+/// Audio Premiere reads.
+pub fn premiere_hears(codec: &str) -> bool {
+    matches!(codec, "aac" | "mp3" | "ac3" | "eac3") || codec.starts_with("pcm_")
+}
+
 /// How a codec is usually written, e.g. "h264" → "H.264".
 pub fn codec_label(codec: &str) -> String {
     match codec {
@@ -189,6 +199,7 @@ pub fn codec_label(codec: &str) -> String {
         "prores" => "ProRes".into(),
         "dnxhd" => "DNxHD/HR".into(),
         "mpeg4" => "MPEG-4".into(),
+        "mpeg2video" => "MPEG-2".into(),
         "aac" => "AAC".into(),
         "opus" => "Opus".into(),
         "vorbis" => "Vorbis".into(),

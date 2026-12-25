@@ -485,7 +485,8 @@ fn compressing_hits_the_size_and_never_grows_the_file() {
     let out = f.run_one("compress", &small, json!({"target": "10"}));
     let after = std::fs::metadata(&out).unwrap().len();
     eprintln!("compress {before} -> {after}");
-    assert!(after <= 10_000_000);
+    // It already fits, so it shouldn't be blown up towards the limit.
+    assert!(after as f64 <= before as f64 * 1.15, "{before} -> {after}");
 
     let noisy = f.make(
         "noisy.mp4",

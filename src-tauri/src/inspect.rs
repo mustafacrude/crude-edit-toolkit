@@ -21,10 +21,6 @@ pub const AUDIO_EXTENSIONS: &[&str] = &[
     "wav", "mp3", "m4a", "aac", "flac", "opus", "ogg", "aif", "aiff",
 ];
 
-/// Codecs Premiere edits without trouble.
-const FRIENDLY_VIDEO: &[&str] = &["h264", "hevc", "prores", "dnxhd", "mpeg2video"];
-const FRIENDLY_AUDIO: &[&str] = &["aac", "mp3", "ac3", "eac3"];
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
@@ -242,7 +238,7 @@ fn findings(info: &MediaInfo, kind: Kind, c2pa: C2pa, ext: &str) -> Vec<Finding>
         }
 
         let v = info.video().next().expect("video kind has a video stream");
-        if !FRIENDLY_VIDEO.contains(&v.codec()) {
+        if !media::premiere_edits(v.codec()) {
             let detail = format!(
                 "Premiere can't edit {} video smoothly. Converting it to H.264 fixes this.",
                 codec_label(v.codec())
@@ -284,10 +280,7 @@ fn findings(info: &MediaInfo, kind: Kind, c2pa: C2pa, ext: &str) -> Vec<Finding>
     if kind != Kind::Image {
         let mut odd: Vec<&str> = Vec::new();
         for codec in info.audio().map(Stream::codec) {
-            if !FRIENDLY_AUDIO.contains(&codec)
-                && !codec.starts_with("pcm_")
-                && !odd.contains(&codec)
-            {
+            if !media::premiere_hears(codec) && !odd.contains(&codec) {
                 odd.push(codec);
             }
         }
@@ -304,7 +297,9 @@ fn findings(info: &MediaInfo, kind: Kind, c2pa: C2pa, ext: &str) -> Vec<Finding>
             n if n > 1 => f.push(finding(
                 Info,
                 format!("{n} audio tracks"),
-                Some("Every tool keeps all of them."),
+                Some(
+                    "Every tool keeps all of them, except Compress to size, which keeps the first.",
+                ),
             )),
             _ => {}
         }
@@ -682,6 +677,45 @@ mod tests {
         );
         let s = summary(&f, Kind::Video);
         assert!(s.starts_with("Premiere can't open this kind of file."));
+    }
+
+    /// Whatever the file, a warning comes with a tool that fixes it, and a file
+    /// called ready isn't sent through one.
+    #[test]
+    fn advice_never_contradicts_itself() {
+        for container in ["mov,mp4,m4a,3gp,3g2,mj2", "matroska,webm", "mpegts"] {
+            for video in [
+                "h264",
+                "hevc",
+                "prores",
+                "dnxhd",
+                "mpeg2video",
+                "vp9",
+                "av1",
+            ] {
+                for audio in ["aac", "mp3", "ac3", "pcm_s16le", "opus", "flac"] {
+                    for vfr in [false, true] {
+                        let info = MediaInfo {
+                            format_name: Some(container.into()),
+                            streams: vec![stream(0, "video", video), stream(1, "audio", audio)],
+                            vfr: Some(vfr),
+                            ..Default::default()
+                        };
+                        let warned = findings(&info, Kind::Video, C2pa::Absent, "x")
+                            .iter()
+                            .any(|f| f.severity == Severity::Warn);
+                        let recommended = modules::all()
+                            .iter()
+                            .filter_map(|m| m.suggest(&info))
+                            .any(|s| s.priority >= 50);
+                        assert_eq!(
+                            warned, recommended,
+                            "{video} + {audio} in {container}, variable: {vfr}"
+                        );
+                    }
+                }
+            }
+        }
     }
 
     #[test]

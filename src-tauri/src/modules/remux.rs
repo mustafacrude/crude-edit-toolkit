@@ -15,6 +15,12 @@ const PREMIERE_VIDEO: &[&str] = &["h264", "hevc"];
 /// Audio codecs copied as-is; anything else is converted to AAC.
 const KEEP_AUDIO: &[&str] = &["aac", "mp3"];
 
+/// Remux gets this into an MP4 Premiere edits, picture untouched.
+pub(super) fn keeps_picture(info: &MediaInfo) -> bool {
+    let mut video = info.video().peekable();
+    video.peek().is_some() && video.all(|v| PREMIERE_VIDEO.contains(&v.codec()))
+}
+
 impl Module for Remux {
     fn id(&self) -> &'static str {
         "remux"
@@ -42,22 +48,19 @@ impl Module for Remux {
         if info.is_image() {
             return None;
         }
-        let video: Vec<_> = info.video().collect();
-        if video.is_empty() || !video.iter().all(|v| PREMIERE_VIDEO.contains(&v.codec())) {
-            return None;
-        }
+        let video = info.video().next().filter(|_| keeps_picture(info))?;
         let odd_audio: Vec<&str> = info
             .audio()
             .map(|a| a.codec())
             .filter(|c| !KEEP_AUDIO.contains(c))
             .collect();
-        if info.is_mp4_family() && odd_audio.is_empty() {
+        if info.is_mp4_family() && info.audio().all(|a| media::premiere_hears(a.codec())) {
             return None;
         }
 
         let mut reason = format!(
-            "The video is already {}, so this only re-wraps it as MP4. Lossless, and takes seconds.",
-            codec_label(video[0].codec())
+            "The video is already {}, so this only re-wraps it as MP4. The picture is untouched, and it takes seconds.",
+            codec_label(video.codec())
         );
         if let Some(audio) = odd_audio.first() {
             reason.push_str(&format!(" The {} audio becomes AAC.", codec_label(audio)));
@@ -115,7 +118,7 @@ pub(super) fn stream_args(info: &MediaInfo) -> Result<Vec<String>, String> {
         if !MP4_VIDEO.contains(&v.codec()) {
             return Err(format!(
                 "The video is {}, which can't go into an MP4 as-is. Use Re-encode instead.",
-                v.codec().to_uppercase()
+                codec_label(v.codec())
             ));
         }
         args.extend(["-map".into(), format!("0:{}", v.index)]);
@@ -187,7 +190,11 @@ mod tests {
             streams: vec![stream(0, "video", "prores")],
             ..Default::default()
         };
-        assert!(stream_args(&info).unwrap_err().contains("PRORES"));
+        assert!(
+            stream_args(&info)
+                .unwrap_err()
+                .starts_with("The video is ProRes,")
+        );
     }
 
     #[test]
@@ -206,6 +213,12 @@ mod tests {
         let mut mp4 = mkv("aac");
         mp4.format_name = Some("mov,mp4,m4a,3gp,3g2,mj2".into());
         assert!(Remux.suggest(&mp4).is_none());
+
+        // Premiere reads a camera's PCM and AC-3 as they are.
+        for audio in ["pcm_s24le", "ac3"] {
+            mp4.streams[1].codec_name = Some(audio.into());
+            assert!(Remux.suggest(&mp4).is_none(), "{audio}");
+        }
 
         // VP9 would remux, but Premiere still can't edit it, so don't suggest.
         let mut vp9 = mkv("opus");

@@ -2,17 +2,12 @@
 //! one-click preset), Constant frame rate, and Re-encode (everything adjustable).
 
 use super::schema::Field;
-use super::{Category, JobInput, Lane, Module, Plan, PlanContext, Step, Suggestion};
+use super::{Category, JobInput, Lane, Module, Plan, PlanContext, Step, Suggestion, remux};
 use crate::encode::{self, EncodeSettings};
 use crate::encoders::{self, Codec};
 use crate::media::{self, MediaInfo, codec_label};
 use crate::progress::{FFMPEG_PROGRESS_ARGS, ProgressKind};
 use crate::tools::Tool;
-
-/// Video codecs Premiere edits without trouble.
-const FRIENDLY_VIDEO: &[&str] = &["h264", "hevc", "prores", "dnxhd"];
-/// Audio Premiere reads.
-const FRIENDLY_AUDIO: &[&str] = &["aac", "mp3", "ac3", "eac3"];
 
 /// What stands between a file and a clean Premiere import.
 #[derive(Default)]
@@ -29,13 +24,13 @@ impl Problems {
         Self {
             video_codec: video
                 .map(|v| v.codec())
-                .filter(|c| !FRIENDLY_VIDEO.contains(c))
+                .filter(|c| !media::premiere_edits(c))
                 .map(codec_label),
             vfr: info.vfr == Some(true),
             audio_codec: info
                 .audio()
                 .map(|a| a.codec())
-                .find(|c| !FRIENDLY_AUDIO.contains(c) && !c.starts_with("pcm_"))
+                .find(|c| !media::premiere_hears(c))
                 .map(codec_label),
             container: !info.is_mp4_family(),
         }
@@ -157,13 +152,16 @@ impl Module for PremiereSafe {
 
     /// Suggested when the video codec itself is the problem. (A friendly codec
     /// with a variable frame rate gets Constant frame rate; one in the wrong
-    /// container gets Remux.)
+    /// container gets Remux, or this when Remux can't take it.)
     fn suggest(&self, info: &MediaInfo) -> Option<Suggestion> {
         if info.is_image() || info.video().next().is_none() {
             return None;
         }
         let problems = Problems::of(info);
-        problems.video_codec.as_ref()?;
+        let rewrap = !problems.vfr && (problems.container || problems.audio_codec.is_some());
+        if problems.video_codec.is_none() && !(rewrap && !remux::keeps_picture(info)) {
+            return None;
+        }
         Some(Suggestion {
             reason: format!(
                 "{}. Re-encodes the whole video, so it takes a few minutes.",
