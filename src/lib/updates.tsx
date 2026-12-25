@@ -5,6 +5,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+export { hasUpdate, withoutUntrunc, withoutYtDlp } from "@/lib/update-status";
 import { isTauri, onUpdatesFound, type UpdatesFound } from "@/lib/tauri";
 
 interface UpdatesState {
@@ -44,16 +45,3 @@ export function useUpdates() {
   if (!ctx) throw new Error("useUpdates must be used inside UpdatesProvider");
   return ctx;
 }
-
-/** True when there's anything to install. */
-export const hasUpdate = (found: UpdatesFound | null) =>
-  !!found &&
-  (!!found.app || !!found.ytDlp?.available || !!found.untrunc?.available);
-
-/** What's left to install once untrunc has been updated; null when nothing is. */
-export const withoutUntrunc = (found: UpdatesFound | null): UpdatesFound | null =>
-  found && (found.app || found.ytDlp) ? { ...found, untrunc: null } : null;
-
-/** The same for yt-dlp. */
-export const withoutYtDlp = (found: UpdatesFound | null): UpdatesFound | null =>
-  found && (found.app || found.untrunc) ? { ...found, ytDlp: null } : null;

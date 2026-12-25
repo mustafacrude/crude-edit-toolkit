@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createSaver } from "@/lib/settings-saver";
 import { getSettings, isTauri, setSettings, type Settings } from "@/lib/tauri";
 
 const DEFAULTS: Settings = {
@@ -38,19 +39,14 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       .catch(() => setLocal(DEFAULTS));
   }, []);
 
-  const update = useCallback(async (patch: Partial<Settings>) => {
-    const before = current.current ?? DEFAULTS;
-    const next = { ...before, ...patch };
-    setLocal(next); // optimistic, so toggles feel instant
-    if (!isTauri()) return null;
-    try {
-      setLocal(await setSettings(next));
-      return null;
-    } catch (e) {
-      setLocal(before);
-      return String(e);
-    }
-  }, []);
+  // Changes show at once, so toggles feel instant.
+  const [save] = useState(() =>
+    createSaver<Settings>(setLocal, async (next) => (isTauri() ? setSettings(next) : next)),
+  );
+  const update = useCallback(
+    (patch: Partial<Settings>) => save(() => current.current ?? DEFAULTS, patch),
+    [save],
+  );
 
   // Wait for the saved mode so Pro users don't see Simple flash first.
   if (!settings) return null;

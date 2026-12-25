@@ -161,9 +161,6 @@ fn rate_mismatch(info: &MediaInfo) -> Option<bool> {
     Some((nominal - avg).abs() / nominal > 0.01)
 }
 
-/// Expands dropped folders into the media files directly inside them.
-/// `kind` "image" or "video" keeps only those (for the tool screens, which take
-/// big folders); otherwise every media type, capped for Home's inspections.
 /// The media files in what was dropped, and how many more there were than the limit.
 #[derive(Debug, Default, serde::Serialize)]
 pub struct Expanded {
@@ -172,6 +169,9 @@ pub struct Expanded {
     pub skipped: usize,
 }
 
+/// Expands dropped folders into the media files directly inside them.
+/// `kind` "image" or "video" keeps only those (for the tool screens, which take
+/// big folders); otherwise every media type, capped for Home's inspections.
 pub fn expand(paths: Vec<String>, kind: Option<&str>) -> Expanded {
     let (lists, limit): (&[&[&str]], usize) = match kind {
         Some("image") => (&[IMAGE_EXTENSIONS], 2000),
@@ -202,6 +202,9 @@ pub fn expand(paths: Vec<String>, kind: Option<&str>) -> Expanded {
             out.push(raw);
         }
     }
+    // A folder dropped together with a file inside it lists that file once.
+    let mut seen = std::collections::HashSet::new();
+    out.retain(|f| seen.insert(f.clone()));
     let skipped = out.len().saturating_sub(limit);
     out.truncate(limit);
     Expanded {
@@ -732,6 +735,21 @@ mod tests {
             summary(&f, Kind::Video),
             "Ready for Premiere. Nothing needs fixing."
         );
+    }
+
+    #[test]
+    fn a_folder_and_a_file_inside_it_list_the_file_once() {
+        let dir = std::env::temp_dir().join(format!("crude-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for name in ["a.mp4", "b.PNG", "notes.txt"] {
+            std::fs::write(dir.join(name), "").unwrap();
+        }
+        let path = |p: std::path::PathBuf| p.display().to_string();
+        let all = expand(vec![path(dir.join("a.mp4")), path(dir.clone())], None);
+        let videos = expand(vec![path(dir.clone())], Some("video"));
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(all.files, [path(dir.join("a.mp4")), path(dir.join("b.PNG"))]);
+        assert_eq!(videos.files, [path(dir.join("a.mp4"))]);
     }
 
     #[test]

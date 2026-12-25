@@ -22,14 +22,13 @@ export function bytes(n: number): string {
   const units = ["KB", "MB", "GB", "TB"];
   let v = n / 1024;
   let i = 0;
-  while (v >= 1024 && i < units.length - 1) {
+  while (Math.round(v) >= 1024 && i < units.length - 1) {
     v /= 1024;
     i++;
   }
-  return `${v >= 100 || i === 0 ? Math.round(v) : v.toFixed(1)} ${units[i]}`;
+  return `${v >= 99.95 || i === 0 ? Math.round(v) : v.toFixed(1)} ${units[i]}`;
 }
 
-/** Last path segment, for either slash style. */
 /** yt-dlp's extractor names, as people say them: "YoutubeTab" → "YouTube". */
 export function siteName(site: string): string {
   if (site.startsWith("Youtube")) return "YouTube";
@@ -38,6 +37,7 @@ export function siteName(site: string): string {
   return site;
 }
 
+/** Last path segment, for either slash style. */
 export function fileName(path: string): string {
   return path.split(/[\\/]/).pop() || path;
 }

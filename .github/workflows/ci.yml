@@ -45,6 +45,7 @@ jobs:
 
       - run: npm ci
       - run: npx tsc --noEmit
+      - run: npm test
 
       # The Rust build checks that the bundled tools exist, so they are fetched first.
       - name: Download the bundled tools

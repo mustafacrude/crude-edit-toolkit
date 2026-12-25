@@ -10,6 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { readPasted } from "@/lib/pasted";
 import {
   expandPaths,
   inspectFile,
@@ -59,11 +60,6 @@ const IntakeContext = createContext<IntakeState | null>(null);
 
 let counter = 0;
 const newKey = () => `item-${++counter}`;
-
-/** Explorer's "Copy as path" wraps paths in quotes. */
-const unquote = (s: string) => s.replace(/^"(.*)"$/, "$1");
-const isUrl = (s: string) => /^https?:\/\/\S+$/i.test(s);
-const isPath = (s: string) => /^[a-zA-Z]:[\\/]|^\\\\|^\//.test(s);
 
 export function IntakeProvider({
   children,
@@ -147,12 +143,7 @@ export function IntakeProvider({
 
   const addText = useCallback(
     (text: string): boolean => {
-      const lines = text
-        .split(/\r?\n/)
-        .map((l) => unquote(l.trim()))
-        .filter(Boolean);
-      const urls = lines.filter(isUrl);
-      const paths = lines.filter(isPath);
+      const { urls, paths } = readPasted(text);
       if (urls.length === 0 && paths.length === 0) return false;
       if (sink.current) {
         sink.current({ urls, paths, images: [] });
