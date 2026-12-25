@@ -18,6 +18,9 @@ pub mod schema;
 mod strip;
 mod untrunc;
 
+#[cfg(test)]
+mod media_tests;
+
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -25,7 +28,7 @@ use std::sync::Mutex;
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
-use crate::encoders::{Codec, Encoders};
+use crate::encoders::{self, Codec, Encoders};
 use crate::media::MediaInfo;
 use crate::progress::ProgressKind;
 use crate::settings::{Settings, SettingsStore};
@@ -185,16 +188,46 @@ pub struct Plan {
     pub writes_to: Vec<PathBuf>,
 }
 
+/// What planning needs from the app around it. The running app is one; tests have
+/// their own, so they can plan and run real jobs without opening a window.
+pub trait Host: Sync {
+    /// The running app, for the few things only it can answer (its data folder).
+    fn app(&self) -> &AppHandle;
+    fn settings(&self) -> Settings;
+    fn tool_path(&self, tool: Tool) -> Result<PathBuf, String>;
+    /// The video encoder for `codec` on this machine, honouring Settings.
+    fn encoder(&self, codec: Codec) -> String;
+}
+
+impl Host for AppHandle {
+    fn app(&self) -> &AppHandle {
+        self
+    }
+
+    fn settings(&self) -> Settings {
+        self.state::<SettingsStore>().get()
+    }
+
+    fn tool_path(&self, tool: Tool) -> Result<PathBuf, String> {
+        tool.path(self)
+    }
+
+    fn encoder(&self, codec: Codec) -> String {
+        let preference = Host::settings(self).encoder;
+        self.state::<Encoders>().pick(self, codec, &preference)
+    }
+}
+
 /// What a module gets while planning: tool locations, settings and output paths.
 pub struct PlanContext<'a> {
-    pub app: &'a AppHandle,
+    pub host: &'a dyn Host,
     pub reserved: &'a Mutex<HashSet<PathBuf>>,
     pub temp_dir: &'a Path,
 }
 
 impl PlanContext<'_> {
     pub fn settings(&self) -> Settings {
-        self.app.state::<SettingsStore>().get()
+        self.host.settings()
     }
 
     /// A unique scratch path for this job. Add it to `Plan::temp_files`.
@@ -204,7 +237,7 @@ impl PlanContext<'_> {
     }
 
     pub fn tool(&self, tool: Tool) -> Result<PathBuf, String> {
-        let path = tool.path(self.app)?;
+        let path = self.host.tool_path(tool)?;
         if !path.exists() {
             return Err(format!(
                 "{} is missing from the app folder. Reinstall the app to restore it.",
@@ -214,12 +247,10 @@ impl PlanContext<'_> {
         Ok(path)
     }
 
-    /// The video encoder for `codec` on this machine, honouring Settings.
-    pub fn encoder(&self, codec: Codec) -> String {
-        let preference = self.settings().encoder;
-        self.app
-            .state::<Encoders>()
-            .pick(self.app, codec, &preference)
+    /// The video encoder for a `codec` picture of this size on this machine,
+    /// honouring Settings.
+    pub fn encoder(&self, codec: Codec, size: Option<(u32, u32)>) -> String {
+        encoders::for_size(self.host.encoder(codec), codec, size)
     }
 
     /// A new, unused path in the `Toolkit` folder next to `input` (BRIEF §11.10).

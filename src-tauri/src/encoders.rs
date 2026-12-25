@@ -112,6 +112,20 @@ impl Encoders {
     }
 }
 
+/// Swaps a graphics card's encoder for the CPU one when the picture is a size the
+/// card refuses: H.264 past 4096 (a 5120×1440 ultrawide recording), HEVC past
+/// 8192, or a very small clip. The CPU encoders take any size.
+pub fn for_size(encoder: String, codec: Codec, size: Option<(u32, u32)>) -> String {
+    let (largest, software) = match codec {
+        Codec::H264 => (4096, SOFTWARE_H264),
+        Codec::Hevc => (8192, SOFTWARE_HEVC),
+    };
+    match size {
+        Some((w, h)) if w.max(h) > largest || w.min(h) < 160 => software.into(),
+        _ => encoder,
+    }
+}
+
 /// e.g. "9.0.2", from the first line of `ffmpeg -version`.
 fn ffmpeg_version(ffmpeg: &Path) -> String {
     run(

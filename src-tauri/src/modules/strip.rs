@@ -52,10 +52,10 @@ impl Module for StripMetadata {
             .map(|e| e.to_string_lossy().to_lowercase())
             .unwrap_or_default();
         let matroska = matches!(ext.as_str(), "mkv" | "webm");
-        let ext = if matroska || info.is_mp4_family() {
+        let ext = if matroska {
             ext
         } else {
-            "mp4".into()
+            info.mp4_extension(file)
         };
 
         let mut args: Vec<String> = ["-hide_banner", "-nostdin", "-n", "-i"]

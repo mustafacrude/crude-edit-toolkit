@@ -93,7 +93,7 @@ fn plan_encode(
         .video()
         .next()
         .ok_or("This file has no video to convert.")?;
-    let encoder = ctx.encoder(settings.codec);
+    let encoder = ctx.encoder(settings.codec, video.display_size());
     let output = ctx.output_next_to(file, suffix, "mp4");
 
     let mut args: Vec<String> = ["-hide_banner", "-nostdin", "-n", "-i"]
@@ -101,6 +101,7 @@ fn plan_encode(
         .to_vec();
     args.push(file.display().to_string());
     args.extend(encode::map_args(&info)?);
+    args.extend(encode::even_size_args(video));
     args.extend(encode::video_args(&encoder, settings, video)?);
     args.extend(encode::audio_args(settings));
     args.extend(["-map_metadata", "0", "-movflags", "+faststart"].map(String::from));
@@ -244,7 +245,7 @@ impl Module for ConstantFrameRate {
         let rate = info
             .video()
             .next()
-            .and_then(|v| v.nominal_fps())
+            .and_then(|v| v.steady_fps())
             .map(|f| format!(" at {} fps", (f * 100.0).round() / 100.0))
             .unwrap_or_default();
         let audio = problems

@@ -142,11 +142,6 @@ const PATTERNS: &[(&str, &str, Hint)] = &[
         Hint::None,
     ),
     (
-        "moov atom not found",
-        "This file looks unfinished, as if a recording or download was cut off.",
-        Hint::None,
-    ),
-    (
         "No such file or directory",
         "Couldn't open the file. It may have been moved or deleted, or its drive isn't connected.",
         Hint::None,
@@ -288,6 +283,10 @@ pub fn explain(tool: Tool, exit_code: Option<i32>, log_tail: &[String], signed_i
         })
     {
         return SIGN_IN_REJECTED.into();
+    }
+    // Said before the general "Invalid data" that ends the log.
+    if log_tail.iter().any(|l| l.contains(crate::media::NO_INDEX)) {
+        return crate::media::cut_off_message();
     }
     if tool == Tool::Untrunc
         && let Some(message) = explain_untrunc(exit_code, log_tail)
@@ -454,6 +453,17 @@ mod tests {
             explain(Tool::YtDlp, Some(1), &bot, true)
                 .starts_with("The site didn't accept your sign-in")
         );
+    }
+
+    #[test]
+    fn a_cut_off_file_is_not_just_damaged() {
+        let log = [
+            "[mov,mp4,m4a,3gp,3g2,mj2 @ 000001] moov atom not found",
+            "Error opening input: Invalid data found when processing input",
+        ]
+        .map(String::from);
+        let message = explain(Tool::Ffmpeg, Some(1), &log, false);
+        assert!(message.contains("looks cut off"), "{message}");
     }
 
     #[test]

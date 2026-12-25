@@ -214,7 +214,7 @@ fn ytdlp_step(
     plan.output_list = Some(output_list.clone());
     plan.temp_files.push(output_list.clone());
 
-    let mut args = base_args(ctx.app)?;
+    let mut args = base_args(ctx.host.app())?;
     let mut name = naming_to_ytdlp(&settings.naming_template)?;
     if !ranges.is_empty() {
         // Each section is its own file; keep their names apart.
@@ -242,7 +242,7 @@ fn ytdlp_step(
     ]);
 
     if opts.playlist {
-        args.extend(playlist_args(ctx.app, opts)?);
+        args.extend(playlist_args(ctx.host.app(), opts)?);
     } else {
         args.push("--no-playlist".into());
     }

@@ -411,7 +411,7 @@ fn headline(info: &MediaInfo, kind: Kind) -> String {
                     parts.push(format!("{w}×{h}"));
                 }
                 if kind == Kind::Video
-                    && let Some(fps) = s.nominal_fps()
+                    && let Some(fps) = s.steady_fps()
                 {
                     parts.push(format!("{} fps", fmt_fps(fps)));
                 }

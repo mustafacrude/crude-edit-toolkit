@@ -72,7 +72,7 @@ impl Module for Untrunc {
         options: &serde_json::Value,
     ) -> Result<Plan, String> {
         let file = input.file().ok_or("Repair works on files, not links.")?;
-        if !untrunc_update::is_installed(ctx.app) {
+        if !untrunc_update::is_installed(ctx.host.app()) {
             return Err(
                 "untrunc hasn't been downloaded yet. Use the Download button above the options."
                     .into(),
@@ -88,7 +88,9 @@ impl Module for Untrunc {
         media::probe(&ctx.tool(Tool::Ffprobe)?, &reference).map_err(|_| {
             format!(
                 "The working example, {}, can't be read. Choose a video that plays normally.",
-                reference.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned())
+                reference
+                    .file_name()
+                    .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
             )
         })?;
 
@@ -141,7 +143,9 @@ fn reference_file(raw: &str) -> Result<std::path::PathBuf, String> {
     }
     match JobInput::parse(raw) {
         Ok(JobInput::File(path)) => Ok(path),
-        Ok(JobInput::Url(_)) => Err("The working example has to be a file on this computer.".into()),
+        Ok(JobInput::Url(_)) => {
+            Err("The working example has to be a file on this computer.".into())
+        }
         Err(e) => Err(format!("The working example: {e}")),
     }
 }
@@ -158,12 +162,23 @@ mod tests {
 
     #[test]
     fn the_working_example_must_be_a_real_file() {
-        assert!(reference_file("").unwrap_err().contains("Choose a working video"));
+        assert!(
+            reference_file("")
+                .unwrap_err()
+                .contains("Choose a working video")
+        );
         assert!(reference_file("   ").is_err());
         assert!(reference_file("https://example.com/a.mp4").is_err());
-        assert!(reference_file("-n").unwrap_err().contains("working example"));
+        assert!(
+            reference_file("-n")
+                .unwrap_err()
+                .contains("working example")
+        );
         let here = std::env::current_exe().unwrap();
-        assert_eq!(reference_file(&here.display().to_string()).unwrap(), dunce::canonicalize(&here).unwrap());
+        assert_eq!(
+            reference_file(&here.display().to_string()).unwrap(),
+            dunce::canonicalize(&here).unwrap()
+        );
     }
 
     #[test]
@@ -171,8 +186,19 @@ mod tests {
         let schema = Untrunc.options_schema();
         assert!(matches!(
             schema[0],
-            Field::File { key: "reference", required: true, .. }
+            Field::File {
+                key: "reference",
+                required: true,
+                ..
+            }
         ));
-        assert!(matches!(schema[1], Field::Toggle { key: "skip", default: false, .. }));
+        assert!(matches!(
+            schema[1],
+            Field::Toggle {
+                key: "skip",
+                default: false,
+                ..
+            }
+        ));
     }
 }

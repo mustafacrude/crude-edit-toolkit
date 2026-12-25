@@ -82,10 +82,6 @@ impl Module for Clip {
 
         // Fast cuts keep the container when it's already MP4/MOV, otherwise they
         // remux to MP4 (converting audio Premiere can't read).
-        let source_ext = file
-            .extension()
-            .map(|e| e.to_string_lossy().to_lowercase())
-            .unwrap_or_default();
         let (ext, stream_args) = if exact {
             ("mp4".to_string(), Vec::new())
         } else if info.is_mp4_family() {
@@ -94,7 +90,7 @@ impl Module for Clip {
                 a.extend(["-map".into(), format!("0:{}", s.index)]);
             }
             a.extend(["-c".into(), "copy".into()]);
-            (source_ext, a)
+            (info.mp4_extension(file), a)
         } else {
             let a = remux::stream_args(&info)
                 .map_err(|e| format!("{e} Or choose Exact cut, which re-encodes."))?;
@@ -103,7 +99,10 @@ impl Module for Clip {
 
         let settings = EncodeSettings::default();
         let encoder = if exact {
-            ctx.encoder(Codec::H264)
+            ctx.encoder(
+                Codec::H264,
+                info.video().next().and_then(|v| v.display_size()),
+            )
         } else {
             String::new()
         };
@@ -146,6 +145,7 @@ impl Module for Clip {
             if exact {
                 let video = info.video().next().ok_or("This file has no video.")?;
                 args.extend(encode::map_args(&info)?);
+                args.extend(encode::even_size_args(video));
                 args.extend(encode::video_args(&encoder, &settings, video)?);
                 args.extend(encode::audio_args(&settings));
             } else {

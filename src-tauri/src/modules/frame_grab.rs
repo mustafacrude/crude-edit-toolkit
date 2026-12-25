@@ -73,13 +73,22 @@ impl Module for FrameGrab {
             return Err("Add at least one timestamp, like 1:02:10.".into());
         }
         let info = media::probe(&ctx.tool(Tool::Ffprobe)?, file)?;
-        info.video().next().ok_or("This file has no video.")?;
+        let video = info.video().next().ok_or("This file has no video.")?;
         if let Some(duration) = info.duration
             && let Some((i, _)) = times.iter().enumerate().find(|(_, t)| **t >= duration)
         {
             return Err(format!("Line {} is after the video ends.", i + 1));
         }
         let webp = opt_str(options, "format", "png") == "webp";
+
+        // From the last frame on there is nothing after the timestamp to grab, so
+        // the last frame, the one on screen, is what you get. (Sound often runs a
+        // little past the picture.)
+        let last_frame = video
+            .length()
+            .or(info.duration)
+            .zip(video.average_fps().or(video.steady_fps()))
+            .map(|(length, fps)| (length, length - 1.0 / fps));
 
         let mut plan = Plan {
             title: format!(
@@ -99,19 +108,28 @@ impl Module for FrameGrab {
                 &format!("_{}", file_stamp(*t)),
                 if webp { "webp" } else { "png" },
             );
+            let past_last = last_frame.filter(|(_, last)| *t > last - 0.001);
+            // Reading the final seconds over one file leaves the last frame in it.
+            let start = past_last.map_or(*t, |(length, _)| (length - 2.0).max(0.0));
             let mut args: Vec<String> = vec![
                 "-hide_banner".into(),
                 "-nostdin".into(),
                 "-n".into(),
                 "-ss".into(),
-                secs(*t),
+                secs(start),
                 "-i".into(),
                 file.display().to_string(),
-                "-frames:v".into(),
-                "1".into(),
+                "-map".into(),
+                format!("0:{}", video.index),
                 "-update".into(),
                 "1".into(),
             ];
+            if past_last.is_none() {
+                args.extend(["-frames:v", "1"].map(String::from));
+            } else {
+                // One still, not an animated WebP.
+                args.extend(["-f", "image2"].map(String::from));
+            }
             if webp {
                 args.extend(["-c:v", "libwebp", "-quality", "92"].map(String::from));
             }

@@ -324,7 +324,7 @@ impl Queue {
                     many => format!("{} files", many.len()),
                 };
                 let ctx = PlanContext {
-                    app: &this.app,
+                    host: &this.app,
                     reserved: &this.reserved,
                     temp_dir: &this.temp_dir,
                 };

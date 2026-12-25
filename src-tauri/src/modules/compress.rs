@@ -4,6 +4,7 @@
 
 use super::schema::{Field, ShowWhen, choice};
 use super::{Category, JobInput, Lane, Module, Plan, PlanContext, Step, opt_str};
+use crate::encode;
 use crate::media;
 use crate::progress::{FFMPEG_PROGRESS_ARGS, ProgressKind};
 use crate::timecode::file_stamp;
@@ -117,8 +118,11 @@ impl Module for Compress {
         {
             filters.push(format!("scale=-2:{cap}"));
         }
+        if filters.is_empty() && encode::is_odd(video) {
+            filters.push(encode::EVEN_SIZE.into());
+        }
         // Low bitrates look far better at 30 fps than at 60.
-        if video_kbps < 1500.0 && video.nominal_fps().is_some_and(|f| f > 31.0) {
+        if video_kbps < 1500.0 && video.steady_fps().is_some_and(|f| f > 31.0) {
             filters.push("fps=30".into());
         }
 

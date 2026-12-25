@@ -232,13 +232,9 @@ pub fn video_args(
     // Constant frame rate, at the source's own rate unless one was chosen.
     let rate = match &settings.fps {
         Some(fps) => fps_ratio(fps).ok_or("Bad frame rate.")?,
-        None => video
-            .r_frame_rate
-            .clone()
-            .filter(|r| crate::media::parse_ratio(r).is_some())
-            .ok_or(
-                "Couldn't tell this video's frame rate. Choose one instead of \"Match source\".",
-            )?,
+        None => video.steady_rate().ok_or(
+            "Couldn't tell this video's frame rate. Choose one instead of \"Match source\".",
+        )?,
     };
     a.extend(["-fps_mode".into(), "cfr".into(), "-r".into(), rate.clone()]);
     if let Some(secs) = settings.keyframe_secs {
@@ -249,6 +245,26 @@ pub fn video_args(
         ]);
     }
     Ok(a)
+}
+
+/// Drops the last row or column of a video with an odd width or height, which
+/// H.264 and HEVC can't store. Screen and window recordings are often odd.
+pub const EVEN_SIZE: &str = "crop=trunc(iw/2)*2:trunc(ih/2)*2";
+
+/// [`EVEN_SIZE`] as arguments, for a video that needs it.
+pub fn even_size_args(video: &Stream) -> Vec<String> {
+    if is_odd(video) {
+        vec!["-vf".into(), EVEN_SIZE.into()]
+    } else {
+        vec![]
+    }
+}
+
+pub fn is_odd(video: &Stream) -> bool {
+    [video.width, video.height]
+        .into_iter()
+        .flatten()
+        .any(|side| side % 2 == 1)
 }
 
 /// Every audio track as AAC at 48 kHz.

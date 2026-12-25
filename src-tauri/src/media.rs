@@ -17,6 +17,12 @@ pub struct Disposition {
     pub attached_pic: u8,
 }
 
+/// Extra data ffprobe attaches to a stream; only the rotation matters here.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct SideData {
+    pub rotation: Option<f64>,
+}
+
 /// One ffprobe stream. ffprobe reports some numbers as strings; helpers parse them.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Stream {
@@ -35,6 +41,9 @@ pub struct Stream {
     pub sample_rate: Option<String>,
     pub channels: Option<u32>,
     pub channel_layout: Option<String>,
+    pub duration: Option<String>,
+    #[serde(default)]
+    pub side_data_list: Vec<SideData>,
     #[serde(default)]
     pub tags: BTreeMap<String, String>,
     #[serde(default)]
@@ -67,6 +76,75 @@ impl Stream {
     /// Frames divided by duration. Differs from nominal on variable-frame-rate files.
     pub fn average_fps(&self) -> Option<f64> {
         self.avg_frame_rate.as_deref().and_then(parse_ratio)
+    }
+
+    /// The steady rate to convert to when matching the source, as ffmpeg takes it.
+    /// Usually the declared one. A file with uneven frames can declare its clock
+    /// instead (1000 or 90000 "fps"); then it's the first common rate at least as
+    /// fast as the frames really come.
+    pub fn steady_rate(&self) -> Option<String> {
+        let declared = self.r_frame_rate.as_deref()?;
+        let nominal = parse_ratio(declared)?;
+        let average = self.average_fps();
+        let real_slow_motion =
+            nominal < 1000.0 && average.is_some_and(|a| (nominal - a).abs() / nominal < 0.01);
+        if nominal <= 240.0 || real_slow_motion {
+            return Some(declared.to_string());
+        }
+        let average = average.filter(|a| *a <= 240.0).unwrap_or(60.0);
+        let common = [
+            "24000/1001",
+            "24/1",
+            "25/1",
+            "30000/1001",
+            "30/1",
+            "50/1",
+            "60000/1001",
+            "60/1",
+            "120/1",
+            "240/1",
+        ];
+        // How far the average is above a rate; a 30 fps recording often averages 30.02.
+        let above = |r: &str| average / parse_ratio(r).unwrap_or(1.0) - 1.0;
+        common
+            .into_iter()
+            .filter(|r| above(r).abs() < 0.005)
+            .min_by(|a, b| above(a).abs().total_cmp(&above(b).abs()))
+            .or_else(|| common.into_iter().find(|r| above(r) <= 0.0))
+            .map(String::from)
+    }
+
+    pub fn steady_fps(&self) -> Option<f64> {
+        self.steady_rate().as_deref().and_then(parse_ratio)
+    }
+
+    /// Degrees the picture is turned when played, 0 to 359.
+    pub fn rotation(&self) -> u32 {
+        let turn = self.side_data_list.iter().find_map(|d| d.rotation);
+        turn.map_or(0, |r| r.rem_euclid(360.0).round() as u32 % 360)
+    }
+
+    /// Width and height as played: phones store portrait video on its side.
+    pub fn display_size(&self) -> Option<(u32, u32)> {
+        let (w, h) = (self.width?, self.height?);
+        Some(if matches!(self.rotation(), 90 | 270) {
+            (h, w)
+        } else {
+            (w, h)
+        })
+    }
+
+    /// This stream's own length, which can be shorter than the file's. MP4 keeps
+    /// it as a number, MKV as a "00:01:02.500000000" tag.
+    pub fn length(&self) -> Option<f64> {
+        self.duration
+            .as_deref()
+            .and_then(|d| d.parse().ok())
+            .or_else(|| {
+                self.tags
+                    .get("DURATION")
+                    .and_then(|d| crate::timecode::parse_time(d))
+            })
     }
 
     pub fn bit_depth(&self) -> Option<u32> {
@@ -202,6 +280,30 @@ impl MediaInfo {
             .as_deref()
             .is_some_and(|f| f.split(',').any(|n| matches!(n, "mp4" | "mov" | "m4a")))
     }
+
+    /// The extension for a copy of `file` that keeps an MP4 or MOV as it is: its
+    /// own when that names the container, since ffmpeg goes by it, otherwise mp4.
+    pub fn mp4_extension(&self, file: &Path) -> String {
+        file.extension()
+            .map(|e| e.to_string_lossy().to_lowercase())
+            .filter(|e| matches!(e.as_str(), "mp4" | "mov" | "m4v" | "m4a" | "3gp" | "3g2"))
+            .unwrap_or_else(|| "mp4".into())
+    }
+}
+
+/// What ffmpeg and ffprobe say about an MP4 whose index was never written.
+pub const NO_INDEX: &str = "moov atom not found";
+
+/// An MP4 gets its index last, so a crash or a full drive leaves a file nothing opens.
+pub fn cut_off_message() -> String {
+    let what = "This recording or download looks cut off: it stopped before the file was finished, so it can't be opened.";
+    if cfg!(windows) {
+        format!(
+            "{what} If it's a recording, try Repair damaged video. If you downloaded it, download it again."
+        )
+    } else {
+        format!("{what} If you downloaded it, download it again.")
+    }
 }
 
 pub fn probe(ffprobe: &Path, file: &Path) -> Result<MediaInfo, String> {
@@ -228,6 +330,9 @@ pub fn probe(ffprobe: &Path, file: &Path) -> Result<MediaInfo, String> {
     if !out.status.success() {
         // ffprobe says "<full path>: <reason>"; the path is noise in a message.
         let err = String::from_utf8_lossy(&out.stderr);
+        if err.contains(NO_INDEX) {
+            return Err(cut_off_message());
+        }
         let last = err.lines().last().unwrap_or("unknown error").trim();
         let reason = last.rsplit(": ").next().unwrap_or(last);
         return Err(format!(
@@ -339,6 +444,40 @@ mod tests {
         assert_eq!(parse_ratio("0/0"), None);
         assert_eq!(parse_ratio("30/0"), None);
         assert_eq!(parse_ratio("nonsense"), None);
+    }
+
+    #[test]
+    fn a_clock_is_not_mistaken_for_a_frame_rate() {
+        let rate = |declared: &str, average: &str| {
+            Stream {
+                r_frame_rate: Some(declared.into()),
+                avg_frame_rate: Some(average.into()),
+                ..Default::default()
+            }
+            .steady_rate()
+        };
+        assert_eq!(rate("60000/1001", "59/1").as_deref(), Some("60000/1001"));
+        assert_eq!(rate("240/1", "120/1").as_deref(), Some("240/1"));
+        assert_eq!(rate("480/1", "480/1").as_deref(), Some("480/1"));
+        assert_eq!(rate("90000/1", "3002/100").as_deref(), Some("30/1"));
+        assert_eq!(rate("2000/1", "40000/8021").as_deref(), Some("24000/1001"));
+        assert_eq!(rate("1000/1", "47/1").as_deref(), Some("50/1"));
+        assert_eq!(rate("1000/1", "1000/1").as_deref(), Some("60/1"));
+        assert_eq!(rate("0/0", "30/1"), None);
+    }
+
+    #[test]
+    fn portrait_phone_video_is_taller_than_wide() {
+        let turned = |rotation| Stream {
+            width: Some(1920),
+            height: Some(1080),
+            side_data_list: vec![SideData { rotation }],
+            ..Default::default()
+        };
+        assert_eq!(turned(Some(-90.0)).display_size(), Some((1080, 1920)));
+        assert_eq!(turned(Some(-90.0)).rotation(), 270);
+        assert_eq!(turned(Some(180.0)).display_size(), Some((1920, 1080)));
+        assert_eq!(turned(None).display_size(), Some((1920, 1080)));
     }
 
     #[test]

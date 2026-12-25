@@ -10,9 +10,9 @@ use super::schema::Field;
 use super::{Category, JobInput, Lane, Module, Plan, PlanContext, Step, remux};
 use crate::encode::{self, EncodeSettings};
 use crate::encoders::{self, Codec};
-use crate::media::{self, MediaInfo};
+use crate::media::{self, MediaInfo, Stream};
 use crate::progress::{FFMPEG_PROGRESS_ARGS, ProgressKind};
-use crate::timecode::{parse_time, secs};
+use crate::timecode::{file_stamp, parse_time, secs};
 use crate::tools::Tool;
 
 pub struct TrimMerge;
@@ -26,8 +26,34 @@ struct Part {
 
 impl Part {
     fn length(&self) -> Option<f64> {
-        let end = self.end.or(self.info.duration)?;
+        let end = match (self.end, self.info.duration) {
+            (Some(end), Some(duration)) => end.min(duration),
+            (end, duration) => end.or(duration)?,
+        };
         Some(end - self.start.unwrap_or(0.0))
+    }
+
+    fn trimmed(&self) -> bool {
+        self.start.is_some() || self.end.is_some()
+    }
+
+    /// The streams worth joining, by their number in the file.
+    fn layout(&self) -> Vec<u32> {
+        let kept = self.info.video().chain(self.info.audio());
+        kept.map(|s| s.index).collect()
+    }
+}
+
+/// `info` as a scratch copy of its video and audio has it: only those streams,
+/// numbered from 0.
+fn renumbered(info: &MediaInfo) -> MediaInfo {
+    let kept = info.video().chain(info.audio()).cloned();
+    MediaInfo {
+        streams: kept
+            .zip(0..)
+            .map(|(s, index)| Stream { index, ..s })
+            .collect(),
+        ..info.clone()
     }
 }
 
@@ -41,6 +67,7 @@ fn same_shape(parts: &[Part]) -> bool {
                 v.height,
                 v.pix_fmt.clone(),
                 v.r_frame_rate.clone(),
+                v.rotation(),
             )
         });
         let a: Vec<_> = i
@@ -145,6 +172,15 @@ impl Module for TrimMerge {
             {
                 return Err(format!("File {}: the end must be after the start.", i + 1));
             }
+            if let (Some(s), Some(duration)) = (start, info.duration)
+                && s >= duration
+            {
+                return Err(format!(
+                    "File {}: the start is after the video ends ({}).",
+                    i + 1,
+                    file_stamp(duration).replace('-', ":")
+                ));
+            }
             parts.push(Part {
                 path: path.to_path_buf(),
                 info,
@@ -161,22 +197,45 @@ impl Module for TrimMerge {
             title: format!("Merge {} files", parts.len()),
             ..Default::default()
         };
-        let label = if same_shape(&parts) {
+        // Joining takes streams by number, and a scratch copy numbers them afresh. So
+        // unless every file goes in untouched with the same numbering, any file
+        // numbered differently from a copy gets copied too.
+        let as_is = parts
+            .iter()
+            .all(|p| !p.trimmed() && p.layout() == first.layout());
+        let copied = |p: &Part| {
+            p.trimmed() || !(as_is || p.layout().iter().copied().eq(0..p.layout().len() as u32))
+        };
+        // Same streams as the first file, audio Premiere can't read made AAC. None
+        // when they don't match, or can't go into an MP4 without re-encoding.
+        let joined_as_is = same_shape(&parts)
+            .then(|| {
+                if as_is {
+                    remux::stream_args(&first.info)
+                } else {
+                    remux::stream_args(&renumbered(&first.info))
+                }
+            })
+            .and_then(Result::ok);
+        let label = if let Some(stream_args) = joined_as_is {
             // Trimmed parts are cut first, losslessly, into scratch files. Trimming
             // inside the concat list instead (inpoint/outpoint) keeps the frames
             // before each cut, and their overlapping timestamps make the joined file
             // variable frame rate, which is exactly what Premiere chokes on.
             let mut text = String::new();
             for (i, p) in parts.iter().enumerate() {
-                if p.start.is_none() && p.end.is_none() {
+                if !copied(p) {
                     text.push_str(&concat_entry(&p.path, None, None));
                     continue;
                 }
-                let ext = p
-                    .path
-                    .extension()
-                    .map(|e| e.to_string_lossy().to_lowercase())
-                    .unwrap_or_else(|| "mkv".into());
+                let ext = if p.info.is_mp4_family() {
+                    p.info.mp4_extension(&p.path)
+                } else {
+                    p.path
+                        .extension()
+                        .map(|e| e.to_string_lossy().to_lowercase())
+                        .unwrap_or_else(|| "mkv".into())
+                };
                 let cut = ctx.temp_path(&format!("part{}", i + 1), &ext);
                 let mut cut_args: Vec<String> =
                     vec!["-hide_banner".into(), "-nostdin".into(), "-n".into()];
@@ -195,7 +254,11 @@ impl Module for TrimMerge {
                 cut_args.extend(FFMPEG_PROGRESS_ARGS.map(String::from));
                 cut_args.push(cut.display().to_string());
                 plan.steps.push(Step {
-                    label: format!("Trimming file {} (no re-encode)", i + 1),
+                    label: format!(
+                        "{} file {} (no re-encode)",
+                        if p.trimmed() { "Trimming" } else { "Preparing" },
+                        i + 1
+                    ),
                     tool: Tool::Ffmpeg,
                     args: cut_args,
                     progress: ProgressKind::Ffmpeg {
@@ -211,19 +274,27 @@ impl Module for TrimMerge {
             plan.temp_files.push(list.clone());
             args.extend(["-f", "concat", "-safe", "0", "-i"].map(String::from));
             args.push(list.display().to_string());
-            // Same streams as the first file, audio Premiere can't read made AAC.
-            args.extend(remux::stream_args(&first.info)?);
+            args.extend(stream_args);
             "Joining (no re-encode)".to_string()
         } else {
             if parts.iter().any(|p| p.info.audio().next().is_none())
                 && parts.iter().any(|p| p.info.audio().next().is_some())
             {
-                return Err("Some of these files have audio and some don't. Merging a mix like that arrives in a later update.".into());
+                return Err("Some of these files have sound and some don't, and the toolkit can't join a mix like that. Merge the ones with sound on their own, or leave the silent ones out.".into());
             }
             let video = first.info.video().next().ok_or("No video.")?;
-            let (w, h) = (video.width.unwrap_or(1920), video.height.unwrap_or(1080));
-            let rate = video.r_frame_rate.clone().unwrap_or_else(|| "30".into());
-            let with_audio = first.info.audio().next().is_some();
+            // The frame as played (ffmpeg turns phone video upright), in even numbers,
+            // which H.264 needs.
+            let (w, h) = video.display_size().unwrap_or((1920, 1080));
+            let (w, h) = ((w / 2 * 2).max(2), (h / 2 * 2).max(2));
+            let rate = video.steady_rate().unwrap_or_else(|| "30".into());
+            // Every audio track is kept; a file with fewer than the others gets
+            // silence on the rest.
+            let tracks = parts
+                .iter()
+                .map(|p| p.info.audio().count())
+                .max()
+                .unwrap_or(0);
             for p in &parts {
                 if let Some(s) = p.start {
                     args.extend(["-ss".into(), secs(s)]);
@@ -236,35 +307,40 @@ impl Module for TrimMerge {
             // Scale and pad each clip to the first one's frame, then concatenate.
             let mut graph = String::new();
             let mut joined = String::new();
-            for i in 0..parts.len() {
+            for (i, p) in parts.iter().enumerate() {
                 let _ = write!(
                     graph,
                     "[{i}:v:0]scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={rate},format=yuv420p[v{i}];"
                 );
                 let _ = write!(joined, "[v{i}]");
-                if with_audio {
+                for t in 0..tracks {
+                    let source = if t < p.info.audio().count() {
+                        format!("[{i}:a:{t}]")
+                    } else {
+                        format!(
+                            "anullsrc=r=48000:cl=stereo:d={},",
+                            secs(p.length().unwrap_or(0.1))
+                        )
+                    };
                     let _ = write!(
                         graph,
-                        "[{i}:a:0]aresample=48000,aformat=channel_layouts=stereo[a{i}];"
+                        "{source}aresample=48000,aformat=channel_layouts=stereo[a{i}t{t}];"
                     );
-                    let _ = write!(joined, "[a{i}]");
+                    let _ = write!(joined, "[a{i}t{t}]");
                 }
             }
-            let _ = write!(
-                graph,
-                "{joined}concat=n={}:v=1:a={}[v]{}",
-                parts.len(),
-                u8::from(with_audio),
-                if with_audio { "[a]" } else { "" }
-            );
+            let _ = write!(graph, "{joined}concat=n={}:v=1:a={tracks}[v]", parts.len());
+            for t in 0..tracks {
+                let _ = write!(graph, "[a{t}]");
+            }
             args.extend(["-filter_complex".into(), graph, "-map".into(), "[v]".into()]);
-            if with_audio {
-                args.extend(["-map".into(), "[a]".into()]);
+            for t in 0..tracks {
+                args.extend(["-map".into(), format!("[a{t}]")]);
             }
             let settings = EncodeSettings::default();
-            let encoder = ctx.encoder(Codec::H264);
+            let encoder = ctx.encoder(Codec::H264, Some((w, h)));
             args.extend(encode::video_args(&encoder, &settings, video)?);
-            if with_audio {
+            if tracks > 0 {
                 args.extend(encode::audio_args(&settings));
             }
             format!(

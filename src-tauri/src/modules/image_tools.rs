@@ -90,6 +90,27 @@ fn extension(file: &Path) -> String {
         .unwrap_or_default()
 }
 
+/// `output` as exiftool's -o takes it. It reads "%d" and the like in a name as
+/// codes with no way to escape them, so a file called "shot %d.jpg" has to be
+/// named through the codes for the original's own folder and name.
+fn exiftool_output(file: &Path, output: &Path) -> String {
+    let whole = output.display().to_string();
+    let coded = || {
+        let folder = output.parent()?;
+        if folder.parent()? != file.parent()? {
+            return None;
+        }
+        let name = output.file_name()?.to_str()?;
+        let rest = name.strip_prefix(file.file_stem()?.to_str()?)?;
+        Some(format!("%d{}/%f{rest}", folder.file_name()?.to_str()?))
+    };
+    if whole.contains('%') {
+        coded().unwrap_or(whole)
+    } else {
+        whole
+    }
+}
+
 pub struct StripImage;
 
 impl Module for StripImage {
@@ -160,7 +181,7 @@ impl Module for StripImage {
         }
         args.extend([
             "-o".into(),
-            output.display().to_string(),
+            exiftool_output(file, &output),
             file.display().to_string(),
         ]);
 
