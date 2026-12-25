@@ -63,23 +63,23 @@
     },
     {
       "name": "exiftool",
-      "version": "13.59",
+      "version": "13.71",
       "license": "Artistic-1.0-Perl OR GPL-1.0-or-later",
       "source": "https://exiftool.org",
       "platforms": {
         "x86_64-pc-windows-msvc": {
-          "url": "https://sourceforge.net/projects/exiftool/files/exiftool-13.59_64.zip/download",
-          "file": "exiftool-13.59_64.zip",
-          "sha256": "44b512b25af500724ba579d0a53c8fc5851628b692dd5e5d94ae4a15c2cba9ec",
-          "resourceDir": { "exiftool": "exiftool-13.59_64" },
+          "url": "https://sourceforge.net/projects/exiftool/files/exiftool-13.71_64.zip/download",
+          "file": "exiftool-13.71_64.zip",
+          "sha256": "5f3fbd6803f8e5850aa7c998e3d482b7c3cd6bd2729d642cfa3d7fd85953bd09",
+          "resourceDir": { "exiftool": "exiftool-13.71_64" },
           "$renames": "The (-k) in the filename makes exiftool wait for Enter before exiting.",
           "renames": { "exiftool/exiftool(-k).exe": "exiftool/exiftool.exe" }
         },
         "aarch64-apple-darwin": {
-          "url": "https://sourceforge.net/projects/exiftool/files/Image-ExifTool-13.59.tar.gz/download",
-          "file": "Image-ExifTool-13.59.tar.gz",
-          "sha256": "668ea3acececb7235fbd0f4900e72d5f12c9b07e5c778fd36cb1e9b5828fd65a",
-          "resourceDir": { "exiftool": "Image-ExifTool-13.59" }
+          "url": "https://sourceforge.net/projects/exiftool/files/Image-ExifTool-13.71.tar.gz/download",
+          "file": "Image-ExifTool-13.71.tar.gz",
+          "sha256": "1311af6c025f3bb998a73c874a29df5684e99b2aa2f6c6cac975fa5d287bff85",
+          "resourceDir": { "exiftool": "Image-ExifTool-13.71" }
         }
       }
     },

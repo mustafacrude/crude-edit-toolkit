@@ -43,7 +43,7 @@ Each of these is a separate program the app starts; none is part of the app's ow
  - yt-dlp 2026.10.21        Unlicense; its Windows program also contains the libraries listed in 2a
  - Deno 2.9.8              MIT
  - FFmpeg (ffmpeg, ffprobe) b19b76de55  GPL-3.0-or-later (GPL builds, with x264, x265 and others; a different build on the Mac)
- - ExifTool 13.59          Artistic-1.0-Perl or GPL-1.0-or-later
+ - ExifTool 13.71          Artistic-1.0-Perl or GPL-1.0-or-later
  - TwitchDownloaderCLI 1.56.5  MIT
 
 Also, only if you use Repair damaged video: untrunc, which is NOT part of the installer.
@@ -5497,7 +5497,7 @@ the library.  If this is what you want to do, use the GNU Lesser General
 Public License instead of this License.  But first, please read
 <http://www.gnu.org/philosophy/why-not-lgpl.html>.
 
---- 2d. ExifTool 13.59  (https://exiftool.org)
+--- 2d. ExifTool 13.71  (https://exiftool.org)
 
 ExifTool is copyright Phil Harvey and is used here unmodified, under the Perl Artistic
 License or the GNU General Public License. Its own licence files are installed beside

@@ -8,7 +8,7 @@ Exact versions and download hashes are pinned in [tools/manifest.json](tools/man
 | Deno | 2.9.8 | MIT | https://github.com/denoland/deno |
 | FFmpeg (ffmpeg, ffprobe), Windows | n9.1 + 7 commits (`b19b76de55`), BtbN GPL build `autobuild-2026-11-30-12-45` | GPL-3.0-or-later | https://github.com/BtbN/FFmpeg-Builds (source: https://github.com/FFmpeg/FFmpeg/tree/b19b76de55) |
 | FFmpeg (ffmpeg, ffprobe), Mac | 9.0.2, aagedal Apple Silicon GPL build `v9.0.2-1` | GPL-3.0-or-later | https://github.com/aagedal/ffmpeg-apple-silicon (source: FFmpeg 9.0.2 from ffmpeg.org plus the build scripts and patches at that tag) |
-| ExifTool | 13.59 | Artistic-1.0-Perl or GPL-1.0-or-later | https://exiftool.org |
+| ExifTool | 13.71 | Artistic-1.0-Perl or GPL-1.0-or-later | https://exiftool.org |
 | TwitchDownloaderCLI | 1.56.5 | MIT | https://github.com/lay295/TwitchDownloader |
 
 ## Downloaded on request, not bundled
