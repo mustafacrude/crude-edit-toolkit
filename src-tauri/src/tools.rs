@@ -370,6 +370,14 @@ mod tests {
             Some("9.0.2")
         );
         assert_eq!(
+            Tool::Ffprobe
+                .parse_version(
+                    "ffprobe version n9.1-7-gb19b76de55-20261130 Copyright (c) 2007-2026"
+                )
+                .as_deref(),
+            Some("9.1")
+        );
+        assert_eq!(
             Tool::TwitchDownloader
                 .parse_version(
                     "TwitchDownloaderCLI 1.56.5+f8335cabef7436c362b13703359d440a26065bc4\n"
