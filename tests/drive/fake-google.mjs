@@ -8,7 +8,7 @@
 // Hosts it doesn't know are refused, so a test can never reach the internet.
 
 import { execFileSync } from "node:child_process";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, generateKeyPairSync, randomBytes } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import https from "node:https";
@@ -166,6 +166,8 @@ async function handle(drive, req, res) {
     return fail(res, 403, "insufficientPermissions");
   }
 
+  if (url.pathname === "/drive/v3/about") return json(res, { user: { emailAddress: "editor@example.com" } });
+
   const one = /^\/drive\/v3\/files\/([^/]+)$/.exec(url.pathname);
   if (one) {
     const id = one[1];
@@ -187,7 +189,6 @@ async function handle(drive, req, res) {
     const found = [...drive.items.values()]
       .filter((f) => parents.includes(f.parent) && drive.visible(drive.items.get(f.parent), who, keys))
       .filter((f) => name === undefined || f.name.toLowerCase() === name.toLowerCase());
-    // Two to a page, so paging is always exercised.
     const from = Number(url.searchParams.get("pageToken") ?? 0);
     const size = drive.pageSize ?? 1000;
     return json(res, {
@@ -249,13 +250,13 @@ export async function startFakeGoogle(dir) {
 }
 
 /** A service account key that works only here. */
-export function fakeServiceAccount(dir) {
-  execFileSync("openssl", ["genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:2048", "-out", "robot.key"], { cwd: dir, stdio: "pipe" });
+export function fakeServiceAccount() {
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
   return {
     type: "service_account",
     project_id: "fake",
     private_key_id: randomBytes(8).toString("hex"),
-    private_key: readFileSync(path.join(dir, "robot.key"), "utf8"),
+    private_key: privateKey.export({ type: "pkcs8", format: "pem" }),
     client_email: "robot@fake.iam.gserviceaccount.com",
     client_id: "1",
     token_uri: "https://oauth2.googleapis.com/token",

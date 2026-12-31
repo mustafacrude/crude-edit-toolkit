@@ -508,7 +508,10 @@ mod tests {
             panic!("expected a note")
         };
         assert!(note.starts_with("Only the first 38% of the recording"));
-        assert_eq!(p.feed(Source::Stdout, "Info: saving a.mp4"), Feed::Log);
+        assert_eq!(
+            p.feed(Source::Stdout, "Info: saving a.mp4"),
+            Feed::Log
+        );
     }
 
     #[test]

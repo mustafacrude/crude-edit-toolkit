@@ -75,11 +75,7 @@ pub fn commit_of(line: &str) -> Option<String> {
     let quoted = line.split('\'').nth(1)?;
     quoted
         .split('-')
-        .map(|part| {
-            part.strip_prefix('g')
-                .filter(|p| is_commit(p))
-                .unwrap_or(part)
-        })
+        .map(|part| part.strip_prefix('g').filter(|p| is_commit(p)).unwrap_or(part))
         .find(|part| is_commit(part))
         .map(String::from)
 }
@@ -139,11 +135,7 @@ fn parse_latest(release: Release) -> Result<Latest, String> {
     // "2026-11-01T12:25:20+01:00": the day is enough.
     let date = note_value(&notes, "**Date:**")
         .and_then(|d| d.get(..10))
-        .filter(|d| {
-            d.bytes().enumerate().all(|(i, b)| {
-                matches!(i, 4 | 7) == (b == b'-') && (b == b'-' || b.is_ascii_digit())
-            })
-        })
+        .filter(|d| d.bytes().enumerate().all(|(i, b)| matches!(i, 4 | 7) == (b == b'-') && (b == b'-' || b.is_ascii_digit())))
         .map(String::from);
     let asset = release
         .assets
@@ -310,9 +302,9 @@ fn unpack(bytes: &[u8], dir: &Path) -> Result<(), String> {
             continue;
         }
         // Names that try to climb out of the folder are skipped outright.
-        let climbs = entry.name().map_or(true, |n| {
-            n.contains('\\') || n.split('/').any(|part| part == "..")
-        });
+        let climbs = entry
+            .name()
+            .map_or(true, |n| n.contains('\\') || n.split('/').any(|part| part == ".."));
         if climbs {
             continue;
         }
@@ -332,9 +324,7 @@ fn unpack(bytes: &[u8], dir: &Path) -> Result<(), String> {
             .map_err(|_| broken())?;
         total += data.len() as u64;
         if data.len() as u64 > MAX_FILE || total > MAX_TOTAL {
-            return Err(
-                "The untrunc download is far bigger than expected, so it was not used.".into(),
-            );
+            return Err("The untrunc download is far bigger than expected, so it was not used.".into());
         }
         std::fs::write(dir.join(&name), data).map_err(|e| format!("Couldn't save untrunc: {e}"))?;
     }
@@ -364,15 +354,7 @@ mod tests {
     #[test]
     fn only_plain_commit_ids_may_name_a_folder() {
         assert!(is_commit("87a5d92") && is_commit(&"a".repeat(40)));
-        for bad in [
-            "",
-            "87a5d9",
-            "..",
-            "../87a5d92",
-            "87A5D92",
-            "87a5d9z",
-            &"a".repeat(41),
-        ] {
+        for bad in ["", "87a5d9", "..", "../87a5d92", "87A5D92", "87a5d9z", &"a".repeat(41)] {
             assert!(!is_commit(bad), "{bad}");
         }
     }
@@ -394,9 +376,7 @@ mod tests {
     fn reads_the_latest_release() {
         let digest = format!("sha256:{}", "A".repeat(64));
         let url = format!("{DOWNLOAD_PREFIX}{ASSET}");
-        let latest = parse_latest(release(NOTES, Some(&digest), &url))
-            .ok()
-            .unwrap();
+        let latest = parse_latest(release(NOTES, Some(&digest), &url)).ok().unwrap();
         assert_eq!(latest.commit, "87a5d9202ae48495b9aa6b5880649dbdf32c82d0");
         assert_eq!(latest.date.as_deref(), Some("2026-11-01"));
         assert_eq!(latest.sha256, "a".repeat(64));
