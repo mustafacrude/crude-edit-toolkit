@@ -1,5 +1,6 @@
 mod c2pa;
 mod db;
+mod drive;
 mod encode;
 mod encoders;
 mod errors;

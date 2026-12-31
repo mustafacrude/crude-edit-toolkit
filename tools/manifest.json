@@ -100,6 +100,24 @@
           "sidecars": { "TwitchDownloaderCLI": "TwitchDownloaderCLI" }
         }
       }
+    },
+    {
+      "name": "rclone",
+      "version": "1.76.1",
+      "license": "MIT",
+      "source": "https://github.com/rclone/rclone",
+      "platforms": {
+        "x86_64-pc-windows-msvc": {
+          "url": "https://github.com/rclone/rclone/releases/download/v1.76.1/rclone-v1.76.1-windows-amd64.zip",
+          "sha256": "dd427474e0cdb8bf1461c742340c893f153ec7bede92e5c1c80659248ec1dfa8",
+          "sidecars": { "rclone": "rclone-v1.76.1-windows-amd64/rclone.exe" }
+        },
+        "aarch64-apple-darwin": {
+          "url": "https://github.com/rclone/rclone/releases/download/v1.76.1/rclone-v1.76.1-osx-arm64.zip",
+          "sha256": "f8a11796fca19cf93e8f2ea9975c63ce976b48975af3f3ccf734441479eac292",
+          "sidecars": { "rclone": "rclone-v1.76.1-osx-arm64/rclone" }
+        }
+      }
     }
   ]
 }

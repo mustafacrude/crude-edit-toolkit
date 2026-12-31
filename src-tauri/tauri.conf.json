@@ -39,7 +39,8 @@
       "binaries/deno",
       "binaries/ffmpeg",
       "binaries/ffprobe",
-      "binaries/TwitchDownloaderCLI"
+      "binaries/TwitchDownloaderCLI",
+      "binaries/rclone"
     ],
     "resources": {
       "resources/exiftool/": "exiftool/",
