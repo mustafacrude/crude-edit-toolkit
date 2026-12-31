@@ -216,7 +216,7 @@ fn job_log(queue: State<Arc<Queue>>, id: String) -> String {
 /// Files that are safe to hand to the default app. A site chooses the extension of
 /// what it serves, so anything else (a program, a script, a shortcut) is shown in
 /// its folder and never run from here.
-fn safe_to_open(path: &std::path::Path) -> bool {
+pub(crate) fn safe_to_open(path: &std::path::Path) -> bool {
     use inspect::{AUDIO_EXTENSIONS, IMAGE_EXTENSIONS, VIDEO_EXTENSIONS};
     const TEXT: &[&str] = &["json", "srt", "vtt", "ass", "lrc", "txt", "description"];
     let ext = path

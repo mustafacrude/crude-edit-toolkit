@@ -74,6 +74,10 @@ pub struct Placed {
     pub only_one: bool,
 }
 
+/// Where files are kept until they're complete, in the top folder. Only names of the app's own
+/// making go in it, and leftovers in it are deleted, so nothing from Drive may be called this.
+pub const PARTS_DIR: &str = "_unfinished-drive-downloads";
+
 /// Longest name Windows and macOS both take, in UTF-16 units and in UTF-8 bytes.
 const MAX_NAME: usize = 255;
 
@@ -190,7 +194,10 @@ pub fn lay_out(nodes: &[Node], rules: Rules) -> Vec<Placed> {
     let mut names: Vec<(String, Option<Renamed>)> = nodes
         .iter()
         .map(|n| {
-            let name = allowed_name(&n.name, rules);
+            let mut name = allowed_name(&n.name, rules);
+            if n.parent.is_none() && clash_key(&name) == PARTS_DIR {
+                name.push('_');
+            }
             let renamed = (name != n.name && on_disk(n)).then_some(Renamed::NotAllowed);
             (name, renamed)
         })

@@ -19,12 +19,11 @@ use tokio::task::JoinSet;
 use super::account::{Account, PRIVATE, PUBLIC, Store};
 use super::api::{Api, ApiError, MAX_ITEMS};
 use super::link::FolderLink;
+pub use super::names::PARTS_DIR;
 use super::names::{self, Kind, Local, Node, Placed, Renamed, Rules, State};
 use super::rclone::{Log, Net, Rclone};
 use crate::guard;
 
-/// Where files are kept until they're complete. Only names of the app's own making go in it.
-pub const PARTS_DIR: &str = "_unfinished-drive-downloads";
 /// What has to stay free on the drive after the download.
 const KEEP_FREE: u64 = 500 * 1024 * 1024;
 const TICK: Duration = Duration::from_millis(500);
@@ -809,6 +808,46 @@ fn move_onto_own(from: &Path, to: &Path) -> std::io::Result<()> {
     })
 }
 
+/// Marks a file as downloaded, as a browser does, so the system warns before running a program
+/// or a document with macros. Not for footage: it needs no warning, and on some drives a Mac
+/// would put an extra file beside each. Best effort, as not every drive can keep the mark.
+fn mark_from_internet(file: &Path) {
+    #[cfg(windows)]
+    {
+        // Writing the mark changes the file's date, which has to stay Drive's.
+        let date = std::fs::metadata(file).and_then(|m| m.modified());
+        let mut mark = file.as_os_str().to_owned();
+        mark.push(":Zone.Identifier");
+        let _ = std::fs::write(mark, "[ZoneTransfer]\r\nZoneId=3\r\n");
+        if let Ok(date) = date
+            && let Ok(file) = std::fs::File::options().write(true).open(file)
+        {
+            let _ = file.set_modified(date);
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        let now = UNIX_EPOCH.elapsed().map_or(0, |d| d.as_secs());
+        let mark = format!("0081;{now:08x};Crude's Toolkit;");
+        if let Ok(path) = std::ffi::CString::new(file.as_os_str().as_bytes()) {
+            // SAFETY: the strings are NUL-terminated, and all of it lives through the call.
+            unsafe {
+                libc::setxattr(
+                    path.as_ptr(),
+                    c"com.apple.quarantine".as_ptr(),
+                    mark.as_ptr().cast(),
+                    mark.len(),
+                    0,
+                    0,
+                );
+            }
+        }
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    let _ = file;
+}
+
 /// Puts a finished file where it belongs. `agreed`: the local file it may replace.
 fn put_in_place(part: &Path, to: &Path, agreed: Option<&Replace>) -> Result<(), FailKind> {
     let failed = |e: std::io::Error| match e.kind() {
@@ -900,10 +939,15 @@ impl Get {
             self.item.path.clone(),
             self.agreed.clone(),
         );
-        tokio::task::spawn_blocking(move || put_in_place(&part, &to, agreed.as_ref()))
-            .await
-            .unwrap_or(Err(FailKind::Other))
-            .map_err(|kind| (kind, String::new()))
+        tokio::task::spawn_blocking(move || {
+            if !crate::safe_to_open(&to) {
+                mark_from_internet(&part);
+            }
+            put_in_place(&part, &to, agreed.as_ref())
+        })
+        .await
+        .unwrap_or(Err(FailKind::Other))
+        .map_err(|kind| (kind, String::new()))
     }
 }
 
@@ -984,9 +1028,13 @@ async fn tidy(dir: &Path) {
     let _ = std::fs::remove_dir(&parts); // only works on an empty folder
 }
 
-fn part_name(id: &str) -> String {
+/// One for each place a file goes: with a shortcut to it, the same file is fetched twice.
+fn part_name(id: &str, local: &str) -> String {
     use md5::{Digest, Md5};
-    let hex: String = Md5::digest(id).iter().map(|b| format!("{b:02x}")).collect();
+    let hex: String = Md5::digest(format!("{id}/{local}"))
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
     format!("{hex}.part")
 }
 
@@ -1142,7 +1190,7 @@ async fn steps(
                 waiting.pop_front().map(|(_, get)| get)
             } else if let Some((item, agreed)) = todo.pop_front() {
                 Some(Get {
-                    part: parts.join(part_name(&item.id)),
+                    part: parts.join(part_name(&item.id, &item.local)),
                     group: String::new(),
                     item,
                     agreed,
@@ -1410,10 +1458,10 @@ mod tests {
         let dir = scratch();
         let parts = dir.join(PARTS_DIR);
         std::fs::create_dir_all(&parts).unwrap();
-        std::fs::write(parts.join(part_name("1AbC")), "x").unwrap();
+        std::fs::write(parts.join(part_name("1AbC", "a.mp4")), "x").unwrap();
         std::fs::write(parts.join("holiday.part"), "x").unwrap();
         tidy(&dir).await;
-        assert!(!parts.join(part_name("1AbC")).exists());
+        assert!(!parts.join(part_name("1AbC", "a.mp4")).exists());
         assert!(parts.join("holiday.part").exists());
         std::fs::remove_file(parts.join("holiday.part")).unwrap();
         tidy(&dir).await;

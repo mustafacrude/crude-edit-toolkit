@@ -704,6 +704,78 @@ async fn a_shared_drive_folder_works_like_any_other() {
 
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "end to end: npm run test:drive"]
+async fn one_file_in_several_places_arrives_whole_in_each() {
+    let mut w = World::new();
+    w.shoot(true);
+    let content = "0123456789abcdef".repeat(12_500);
+    w.file("song", "song.wav", "ROOT-FOLDER", &content);
+    for n in 1..4 {
+        w.tell(json!({"add": {"id": format!("cut-{n}"), "name": format!("cut {n}.wav"), "parent": "ROOT-FOLDER", "mimeType": SHORTCUT, "target": "song"}}));
+    }
+    // Slow enough that they're all under way together.
+    w.tell(json!({"set": {"throttle": 200_000}}));
+    let view = w.download(vec![]).await;
+    assert_eq!((view.downloaded, view.failed), (4, 0), "{view:?}");
+    for name in ["song.wav", "cut 1.wav", "cut 2.wav", "cut 3.wav"] {
+        assert!(w.read(name) == content, "{name} isn't whole");
+    }
+    assert!(!w.log().contains("ERROR"), "they got in each other's way");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "end to end: npm run test:drive"]
+async fn a_drive_folder_named_like_the_scratch_folder_is_kept() {
+    let mut w = World::new();
+    w.shoot(true);
+    w.folder("odd", PARTS_DIR, "ROOT-FOLDER");
+    w.file(
+        "piece",
+        "0123456789abcdef0123456789abcdef.part",
+        "odd",
+        "keep me",
+    );
+    let view = w.download(vec![]).await;
+    assert_eq!((view.downloaded, view.failed), (1, 0), "{view:?}");
+    let kept = w
+        .tree()
+        .into_iter()
+        .filter(|p| p.ends_with(".part"))
+        .count();
+    assert_eq!(kept, 1, "{:?}", w.tree());
+}
+
+/// Browsers mark what they download, so Windows warns before running it. This has to as well.
+#[cfg(windows)]
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "end to end: npm run test:drive"]
+async fn programs_are_marked_as_from_the_internet() {
+    let mut w = World::new();
+    w.shoot(true);
+    w.file("exe", "Codec Setup.exe", "ROOT-FOLDER", "MZ");
+    w.file("clip", "clip.mp4", "ROOT-FOLDER", "video");
+    let view = w.download(vec![]).await;
+    assert_eq!((view.downloaded, view.failed), (2, 0), "{view:?}");
+    let mark = |name: &str| {
+        std::fs::read_to_string(format!("{}:Zone.Identifier", w.out().join(name).display()))
+    };
+    assert!(
+        mark("Codec Setup.exe")
+            .unwrap_or_default()
+            .contains("ZoneId=3")
+    );
+    assert!(mark("clip.mp4").is_err(), "footage is left as it is");
+    // Marking it doesn't change its date, or the next run would think it's another file.
+    let time = |name: &str| {
+        std::fs::metadata(w.out().join(name))
+            .unwrap()
+            .modified()
+            .unwrap()
+    };
+    assert_eq!(time("Codec Setup.exe"), time("clip.mp4"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "end to end: npm run test:drive"]
 async fn old_links_with_a_key_work() {
     let mut w = World::new();
     w.tell(json!({"add": {"id": "ROOT-FOLDER", "name": "Shoot", "mimeType": FOLDER, "public": true, "resourceKey": "0-rootkey"}}));
