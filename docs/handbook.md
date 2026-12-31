@@ -494,6 +494,8 @@ There are two parts, and you can do either or both:
 
 **If Google says creating keys is disabled:** newer company (Workspace) accounts block it by default. Either ask your Google admin to allow it for this one project, or make a second project with a personal Google account, just for the service account. That works just as well, because the robot only opens folders anyone can open. Keep the client ID below in the company project, and import both files; the toolkit puts them together.
 
+**Don't share folders with the robot's email address.** Everyone who has your setup file could then open them. For a private folder, share it with people and have them sign in.
+
 ### Private folders: the client ID
 
 1. Open **Google Auth Platform** (search for it at the top) and press **Get started**.
@@ -505,6 +507,7 @@ There are two parts, and you can do either or both:
 5. **External only:** open **Audience** and press **Publish app**. If you leave it in *Testing*, everyone is signed out after 7 days. Google may ask for a homepage and a privacy policy link under **Branding** first.
 6. Open **Clients → Create client**, choose **Desktop app**, name it and press **Create**. Press **Download JSON** right away; Google shows the secret only once.
 7. In the toolkit, import that file the same way. It's added to what's already there. (You can also use **Type in a client ID**.)
+8. Once both parts work, delete the two files Google gave you from your Downloads folder, or move them to a password manager. The toolkit keeps its own encrypted copy.
 
 **What people see with External:** the first time they sign in, Google says it hasn't verified this app. They click **Advanced**, then **Go to** *(your app name)*. Google allows 100 people in total for an app like this. If a company account says the app is blocked, that company's Google admin has to allow it.
 

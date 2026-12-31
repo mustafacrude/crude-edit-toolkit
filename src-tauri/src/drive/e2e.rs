@@ -744,6 +744,82 @@ async fn a_drive_folder_named_like_the_scratch_folder_is_kept() {
     assert_eq!(kept, 1, "{:?}", w.tree());
 }
 
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "end to end: npm run test:drive"]
+async fn names_made_to_escape_stay_inside() {
+    let mut w = World::new();
+    w.tell(json!({"add": {"id": "ROOT-FOLDER", "name": "..", "mimeType": FOLDER, "public": true}}));
+    w.folder("up", "..", "ROOT-FOLDER");
+    let names = [
+        "..",
+        ".",
+        "../evil.txt",
+        r"..\..\evil.txt",
+        r"C:\evil.txt",
+        "/evil.txt",
+        "a/../../evil.txt",
+        "x.txt:stream",
+        "NUL",
+        "con.txt",
+        r"\\server\share\evil.txt",
+        "line\nbreak.txt",
+        "trailing. ",
+    ];
+    for (n, name) in names.iter().enumerate() {
+        w.file(
+            &format!("top-{n}"),
+            name,
+            "ROOT-FOLDER",
+            &format!("top {n}"),
+        );
+        w.file(&format!("sub-{n}"), name, "up", &format!("sub {n}"));
+    }
+    let before: Vec<_> = std::fs::read_dir(&w.dir)
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .collect();
+    let view = w.download(vec![]).await;
+    assert_eq!(
+        (view.downloaded, view.failed),
+        (names.len() * 2, 0),
+        "{view:?}"
+    );
+    // One folder where it was saved, with every file in it or in the one folder below.
+    let out = w.dir.join("out");
+    let made: Vec<_> = std::fs::read_dir(&out)
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .collect();
+    assert_eq!(made, [PathBuf::from(&view.dir)]);
+    assert!(made[0].file_name().is_some(), "it has a name of its own");
+    let mut contents = Vec::new();
+    let mut dirs = made.clone();
+    while let Some(dir) = dirs.pop() {
+        for e in std::fs::read_dir(dir).unwrap().flatten() {
+            if e.path().is_dir() {
+                dirs.push(e.path());
+            } else {
+                contents.push(std::fs::read_to_string(e.path()).unwrap());
+            }
+        }
+    }
+    contents.sort();
+    let mut expected: Vec<_> = (0..names.len())
+        .flat_map(|n| [format!("top {n}"), format!("sub {n}")])
+        .collect();
+    expected.sort();
+    assert_eq!(contents, expected);
+    let mut after: Vec<_> = std::fs::read_dir(&w.dir)
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .collect();
+    after.retain(|p| !before.contains(p) && p.file_name().unwrap() != "job.log");
+    assert!(after.is_empty(), "outside the folder: {after:?}");
+}
+
 /// Browsers mark what they download, so Windows warns before running it. This has to as well.
 #[cfg(windows)]
 #[tokio::test(flavor = "multi_thread")]

@@ -814,15 +814,23 @@ fn move_onto_own(from: &Path, to: &Path) -> std::io::Result<()> {
 fn mark_from_internet(file: &Path) {
     #[cfg(windows)]
     {
-        // Writing the mark changes the file's date, which has to stay Drive's.
-        let date = std::fs::metadata(file).and_then(|m| m.modified());
+        use std::os::windows::fs::OpenOptionsExt;
+        // Held open so it can't be deleted meanwhile (FILE_SHARE_READ | FILE_SHARE_WRITE):
+        // writing the mark of a file that's gone would make a new, empty file.
+        let Ok(held) = std::fs::File::options()
+            .write(true)
+            .share_mode(3)
+            .open(file)
+        else {
+            return;
+        };
+        let date = held.metadata().and_then(|m| m.modified());
         let mut mark = file.as_os_str().to_owned();
         mark.push(":Zone.Identifier");
         let _ = std::fs::write(mark, "[ZoneTransfer]\r\nZoneId=3\r\n");
-        if let Ok(date) = date
-            && let Ok(file) = std::fs::File::options().write(true).open(file)
-        {
-            let _ = file.set_modified(date);
+        // Writing the mark changes the file's date, which has to stay Drive's.
+        if let Ok(date) = date {
+            let _ = held.set_modified(date);
         }
     }
     #[cfg(target_os = "macos")]
@@ -848,8 +856,31 @@ fn mark_from_internet(file: &Path) {
     let _ = file;
 }
 
-/// Puts a finished file where it belongs. `agreed`: the local file it may replace.
-fn put_in_place(part: &Path, to: &Path, agreed: Option<&Replace>) -> Result<(), FailKind> {
+/// Footage and photos the app itself can't open but that need no warning either.
+fn is_footage(path: &Path) -> bool {
+    const MORE: &[&str] = &[
+        "mxf", "braw", "r3d", "crm", "ari", "arx", "mts", "m2ts", "mpg", "mpeg", "3gp", "insv",
+        "lrv", "thm", "sidecar", "w64", "caf", "bwf", "arw", "cr2", "cr3", "nef", "dng", "raf",
+        "rw2", "orf", "exr", "dpx", "gif",
+    ];
+    crate::safe_to_open(path)
+        || path
+            .extension()
+            .is_some_and(|e| MORE.contains(&e.to_string_lossy().to_ascii_lowercase().as_str()))
+}
+
+/// Puts a finished file of `size` bytes where it belongs. `agreed`: the local file it may
+/// replace.
+fn put_in_place(
+    part: &Path,
+    size: u64,
+    to: &Path,
+    agreed: Option<&Replace>,
+) -> Result<(), FailKind> {
+    // Whatever happened to it since it was checked, only a whole file takes a place.
+    if std::fs::metadata(part).map(|m| m.len()).ok() != Some(size) {
+        return Err(FailKind::Damaged);
+    }
     let failed = |e: std::io::Error| match e.kind() {
         std::io::ErrorKind::AlreadyExists => FailKind::Appeared,
         std::io::ErrorKind::StorageFull => FailKind::DiskFull,
@@ -934,16 +965,17 @@ impl Get {
             result = self.through_folder(rclone, remote).await;
         }
         result.map_err(|said| (read_failure(&said), said))?;
-        let (part, to, agreed) = (
+        let (part, size, to, agreed) = (
             self.part.clone(),
+            self.item.size,
             self.item.path.clone(),
             self.agreed.clone(),
         );
         tokio::task::spawn_blocking(move || {
-            if !crate::safe_to_open(&to) {
+            if !is_footage(&to) {
                 mark_from_internet(&part);
             }
-            put_in_place(&part, &to, agreed.as_ref())
+            put_in_place(&part, size, &to, agreed.as_ref())
         })
         .await
         .unwrap_or(Err(FailKind::Other))
@@ -1404,12 +1436,38 @@ mod tests {
     }
 
     #[test]
+    fn a_piece_thrown_away_meanwhile_leaves_nothing_behind() {
+        let dir = scratch();
+        let (part, to) = (dir.join("a.part"), dir.join("a.exe"));
+        // Cancelled just before the mark was written.
+        mark_from_internet(&part);
+        assert!(!part.exists(), "marking it made an empty file");
+        // Not even an agreed replacement goes ahead with less than the whole file.
+        std::fs::write(&to, "mine").unwrap();
+        let Local::File { size, modified_ms } = look(&to) else {
+            panic!()
+        };
+        let agreed = Replace {
+            id: "x".into(),
+            size,
+            modified_ms,
+        };
+        assert!(put_in_place(&part, 10, &to, Some(&agreed)).is_err());
+        std::fs::write(&part, "").unwrap();
+        assert!(put_in_place(&part, 10, &to, Some(&agreed)).is_err());
+        assert!(put_in_place(&part, 10, &dir.join("new.exe"), None).is_err());
+        assert!(!dir.join("new.exe").exists());
+        assert_eq!(std::fs::read_to_string(&to).unwrap(), "mine");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn a_finished_file_never_replaces_one() {
         let dir = scratch();
         let (part, to) = (dir.join("a.part"), dir.join("a.mp4"));
         std::fs::write(&part, "from drive").unwrap();
         std::fs::write(&to, "mine").unwrap();
-        assert_eq!(put_in_place(&part, &to, None), Err(FailKind::Appeared));
+        assert_eq!(put_in_place(&part, 10, &to, None), Err(FailKind::Appeared));
         assert_eq!(std::fs::read_to_string(&to).unwrap(), "mine");
         // Agreed to, but it has changed since.
         let Local::File { size, modified_ms } = look(&to) else {
@@ -1425,12 +1483,12 @@ mod tests {
             ..agreed.clone()
         };
         assert_eq!(
-            put_in_place(&part, &to, Some(&stale)),
+            put_in_place(&part, 10, &to, Some(&stale)),
             Err(FailKind::Changed)
         );
         assert_eq!(std::fs::read_to_string(&to).unwrap(), "mine");
         // Agreed to, and still the same.
-        assert_eq!(put_in_place(&part, &to, Some(&agreed)), Ok(()));
+        assert_eq!(put_in_place(&part, 10, &to, Some(&agreed)), Ok(()));
         assert_eq!(std::fs::read_to_string(&to).unwrap(), "from drive");
         assert!(!part.exists());
         let _ = std::fs::remove_dir_all(dir);
@@ -1446,7 +1504,7 @@ mod tests {
         let part = dir.join("a.part");
         std::fs::write(&part, "x").unwrap();
         assert_eq!(
-            put_in_place(&part, &deep.join("Cam\u{ff1a} A.mp4"), None),
+            put_in_place(&part, 1, &deep.join("Cam\u{ff1a} A.mp4"), None),
             Ok(())
         );
         assert!(deep.join("Cam\u{ff1a} A.mp4").is_file());
