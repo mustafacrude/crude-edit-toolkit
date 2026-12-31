@@ -39,7 +39,8 @@ fn to_url(text: &str) -> Option<Url> {
 }
 
 pub fn parse(text: &str) -> Result<FolderLink, String> {
-    const NOT_DRIVE: &str = "That isn't a Google Drive link. Open the folder in Drive, choose Share, then Copy link.";
+    const NOT_DRIVE: &str =
+        "That isn't a Google Drive link. Open the folder in Drive, choose Share, then Copy link.";
     const NO_FOLDER: &str = "That link doesn't point at a folder. Open the folder in Drive, choose Share, then Copy link.";
     const ONE_FILE: &str =
         "That's a link to a single file. Paste the link of the folder it's in instead.";
@@ -189,6 +190,8 @@ mod tests {
     #[test]
     fn knows_a_drive_link() {
         assert!(is_drive_link("https://drive.google.com/file/d/x/view"));
-        assert!(!is_drive_link("https://youtube.com/watch?v=drive.google.com"));
+        assert!(!is_drive_link(
+            "https://youtube.com/watch?v=drive.google.com"
+        ));
     }
 }

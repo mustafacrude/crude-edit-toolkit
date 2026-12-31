@@ -63,6 +63,10 @@ pub struct Settings {
     /// Look for a newer app and a newer yt-dlp at launch (at most once a day).
     /// Nothing is installed without a click.
     pub check_for_updates: bool,
+    /// Where the last Google Drive folder went. Empty: the downloads folder.
+    pub drive_dir: String,
+    /// Files a Drive download fetches at once: 4, 8 or 16.
+    pub drive_parallel: u8,
 }
 
 pub const ENCODER_CHOICES: &[&str] = &["auto", "nvenc", "amf", "qsv", "videotoolbox", "software"];
@@ -84,6 +88,8 @@ impl Default for Settings {
             first_run_done: false,
             notify_when_done: true,
             check_for_updates: true,
+            drive_dir: String::new(),
+            drive_parallel: 8,
         }
     }
 }
@@ -95,6 +101,11 @@ impl Settings {
             0..=62 => 50,
             63..=87 => 75,
             _ => 100,
+        };
+        self.drive_parallel = match self.drive_parallel {
+            0..=5 => 4,
+            6..=11 => 8,
+            _ => 16,
         };
         if !self.speed_limit_mb.is_finite() || self.speed_limit_mb < 0.0 {
             self.speed_limit_mb = 0.0;

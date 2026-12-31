@@ -20,18 +20,20 @@ pub enum Tool {
     Ffprobe,
     Exiftool,
     TwitchDownloader,
+    Rclone,
     /// Not bundled: downloaded on request (see untrunc_update.rs), Windows only.
     Untrunc,
 }
 
 impl Tool {
-    pub const ALL: [Tool; 6] = [
+    pub const ALL: [Tool; 7] = [
         Tool::YtDlp,
         Tool::Deno,
         Tool::Ffmpeg,
         Tool::Ffprobe,
         Tool::Exiftool,
         Tool::TwitchDownloader,
+        Tool::Rclone,
     ];
 
     pub fn name(self) -> &'static str {
@@ -42,6 +44,7 @@ impl Tool {
             Tool::Ffprobe => "ffprobe",
             Tool::Exiftool => "exiftool",
             Tool::TwitchDownloader => "TwitchDownloaderCLI",
+            Tool::Rclone => "rclone",
             Tool::Untrunc => "untrunc",
         }
     }
@@ -54,6 +57,7 @@ impl Tool {
             Tool::Ffprobe => "Inspects video files",
             Tool::Exiftool => "Removes metadata and C2PA from images",
             Tool::TwitchDownloader => "Downloads Twitch VOD chat",
+            Tool::Rclone => "Downloads Google Drive folders",
             Tool::Untrunc => "Repairs cut-off MP4 and MOV recordings",
         }
     }
@@ -66,6 +70,7 @@ impl Tool {
             Tool::Ffmpeg => Some("ffmpeg"),
             Tool::Ffprobe => Some("ffprobe"),
             Tool::TwitchDownloader => Some("TwitchDownloaderCLI"),
+            Tool::Rclone => Some("rclone"),
             Tool::Exiftool | Tool::Untrunc => None,
         }
     }
@@ -75,6 +80,7 @@ impl Tool {
             Tool::YtDlp | Tool::Deno | Tool::TwitchDownloader => &["--version"],
             Tool::Ffmpeg | Tool::Ffprobe => &["-hide_banner", "-version"],
             Tool::Exiftool => &["-ver"],
+            Tool::Rclone => &["version"],
             Tool::Untrunc => &["-V"],
         }
     }
@@ -88,6 +94,8 @@ impl Tool {
         }
         let version = match self {
             Tool::YtDlp | Tool::Exiftool => first,
+            // "rclone v1.76.1"
+            Tool::Rclone => first.split_whitespace().nth(1)?.trim_start_matches('v'),
             // "deno 2.9.8 (stable, ...)" / "TwitchDownloaderCLI 1.56.5+f8335ca..."
             Tool::Deno | Tool::TwitchDownloader => first.split_whitespace().nth(1)?,
             Tool::Untrunc => unreachable!("returned above"),
@@ -394,6 +402,12 @@ mod tests {
                 .parse_version("version 'v1-87a5d92-dirty' using ffmpeg '3.3.4' Lavc57.89.100\r\n")
                 .as_deref(),
             Some("87a5d92")
+        );
+        assert_eq!(
+            Tool::Rclone
+                .parse_version("rclone v1.76.1\n- os/version: Microsoft Windows 11")
+                .as_deref(),
+            Some("1.76.1")
         );
         assert_eq!(Tool::YtDlp.parse_version("\n\n"), None);
     }

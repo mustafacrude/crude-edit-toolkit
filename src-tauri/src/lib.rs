@@ -17,8 +17,8 @@ mod settings;
 mod thumbs;
 mod timecode;
 mod tool_update;
-mod untrunc_update;
 mod tools;
+mod untrunc_update;
 mod updates;
 
 use std::sync::Arc;
@@ -589,6 +589,7 @@ pub fn run() {
             });
             let db = db::Db::open_or_reset(&data_dir.join("history.sqlite"))?;
             app.manage(Queue::new(app.handle().clone(), db, logs_dir, temp_dir));
+            app.manage(drive::Drive::new(app.handle(), &data_dir));
             app.manage(encoders::Encoders::new(data_dir.join("encoders.json")));
             encoders::warm_up(app.handle());
             Ok(())
@@ -627,6 +628,18 @@ pub fn run() {
             retest_encoders,
             pick_folder,
             pick_cookies_file,
+            drive::drive_account,
+            drive::drive_import_setup,
+            drive::drive_set_client,
+            drive::drive_export_setup,
+            drive::drive_sign_in,
+            drive::drive_cancel_sign_in,
+            drive::drive_sign_out,
+            drive::is_drive_link,
+            drive::drive_scan,
+            drive::drive_stop_scan,
+            drive::drive_start,
+            drive::drive_view,
         ])
         .build(tauri::generate_context!())
         .expect("error while running tauri application")

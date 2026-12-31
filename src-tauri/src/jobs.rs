@@ -14,6 +14,7 @@ use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio::sync::{mpsc, watch};
 
 use crate::db::Db;
+use crate::drive;
 use crate::errors::{self, Fix, FixContext};
 use crate::guard;
 use crate::inspect::{AUDIO_EXTENSIONS, VIDEO_EXTENSIONS};
@@ -236,6 +237,11 @@ impl Queue {
         }
     }
 
+    /// Progress of a job that runs outside this file (see drive.rs).
+    pub fn report(&self, id: &str, change: impl FnOnce(&mut Job)) {
+        self.update(id, false, change);
+    }
+
     /// Applies `change` to a job and emits it, at most every [`EMIT_EVERY`] unless `force`.
     fn update(&self, id: &str, force: bool, change: impl FnOnce(&mut Job)) -> Option<Job> {
         let snapshot = {
@@ -428,6 +434,62 @@ impl Queue {
         Ok(ids)
     }
 
+    /// Queues a Google Drive folder. `added` gets the job's ID before it can start.
+    pub fn add_drive(
+        self: &Arc<Self>,
+        title: String,
+        link: String,
+        options: serde_json::Value,
+        folder: String,
+        added: impl FnOnce(&str),
+    ) -> Result<String, String> {
+        let job = Job {
+            id: uuid::Uuid::new_v4().to_string(),
+            module: drive::MODULE.into(),
+            title,
+            lane: Lane::Download,
+            status: Status::Queued,
+            inputs: vec![link],
+            options,
+            steps: Vec::new(),
+            current_step: 0,
+            progress: None,
+            eta_secs: None,
+            speed: None,
+            // Known from the start, and worth opening even when some files failed.
+            outputs: vec![folder],
+            error: None,
+            fix: None,
+            parent: None,
+            created_at: now_ms(),
+            started_at: None,
+            finished_at: None,
+        };
+        let id = job.id.clone();
+        {
+            let mut entries = self.entries.lock().unwrap();
+            // Two downloads into one folder would trip over each other.
+            if entries.iter().any(|e| {
+                e.job.module == drive::MODULE
+                    && !e.job.status.is_finished()
+                    && e.job.outputs == job.outputs
+            }) {
+                return Err("This folder is already being downloaded there.".into());
+            }
+            added(&id);
+            entries.push(Entry {
+                job: job.clone(),
+                work: Work::default(),
+                cancel: None,
+                last_emit: None,
+            });
+        }
+        self.persist(&job);
+        self.emit(&job);
+        self.schedule();
+        Ok(id)
+    }
+
     /// Starts queued jobs while their lane has room.
     fn schedule(self: &Arc<Self>) {
         let download_slots = self.app.state::<SettingsStore>().get().download_concurrency as usize;
@@ -442,6 +504,11 @@ impl Queue {
             };
             let mut downloads = running(Lane::Download, &entries);
             let mut processing = running(Lane::Process, &entries);
+            // One Drive folder at a time: each already fetches many files at once.
+            let is_drive = |j: &Job| j.module == drive::MODULE;
+            let mut drive_busy = entries
+                .iter()
+                .any(|e| e.job.status == Status::Running && is_drive(&e.job));
 
             for entry in entries
                 .iter_mut()
@@ -456,10 +523,11 @@ impl Queue {
                 } else {
                     1
                 };
-                if *slot >= limit {
+                if *slot >= limit || (drive_busy && is_drive(&entry.job)) {
                     continue;
                 }
                 *slot += 1;
+                drive_busy |= is_drive(&entry.job);
                 let (tx, rx) = watch::channel(false);
                 entry.cancel = Some(tx);
                 entry.job.status = Status::Running;
@@ -480,7 +548,16 @@ impl Queue {
             self.persist(&job);
             self.emit(&job);
             let this = Arc::clone(self);
-            tauri::async_runtime::spawn(async move { this.run(job.id, work, cancel).await });
+            tauri::async_runtime::spawn(async move {
+                if job.module == drive::MODULE {
+                    let log = LogFile::create(&this.logs_dir.join(format!("{}.log", job.id)));
+                    let (status, error) =
+                        drive::run_job(&this.app, &job.id, job.options, log, cancel).await;
+                    this.finish(&job.id, status, error, None, None);
+                } else {
+                    this.run(job.id, work, cancel).await;
+                }
+            });
         }
     }
 
@@ -517,7 +594,19 @@ impl Queue {
                 .map(|e| (e.job.module.clone(), e.job.options.clone()))?;
             self.fix_for(&module, &options, reason)
         });
-        let finished = self.update(&id, true, |job| {
+        self.finish(&id, status, error, fix, Some(&outputs));
+    }
+
+    /// Records how a job ended and moves the queue on. `outputs`: None leaves them as they are.
+    fn finish(
+        self: &Arc<Self>,
+        id: &str,
+        status: Status,
+        error: Option<String>,
+        fix: Option<Fix>,
+        outputs: Option<&[PathBuf]>,
+    ) {
+        let finished = self.update(id, true, |job| {
             job.status = status;
             job.error = error;
             job.fix = fix;
@@ -526,7 +615,9 @@ impl Queue {
             job.speed = None;
             if status == Status::Done {
                 job.progress = Some(1.0);
-                job.outputs = outputs.iter().map(|o| o.display().to_string()).collect();
+                if let Some(outputs) = outputs {
+                    job.outputs = outputs.iter().map(|o| o.display().to_string()).collect();
+                }
             }
         });
         if let Some(job) = &finished {
@@ -948,6 +1039,13 @@ impl Queue {
             .find(|e| e.job.id == id)
             .map(|e| e.job.clone())
             .ok_or("That job is no longer in the list.")?;
+        if job.module == drive::MODULE {
+            let link = job.inputs.into_iter().next().unwrap_or_default();
+            let folder = job.outputs.into_iter().next().unwrap_or_default();
+            return self
+                .add_drive(job.title, link, job.options, folder, |_| {})
+                .map(|id| vec![id]);
+        }
         self.submit(&job.module, job.inputs, job.options).await
     }
 
@@ -1263,7 +1361,7 @@ where
 /// A job's log file. Logging is best-effort and never fails a job. Past
 /// [`LOG_PART`] the log moves to `<id>.1.log` (replacing an older one) and a
 /// fresh part starts, so a long job keeps its latest output without filling the drive.
-struct LogFile {
+pub struct LogFile {
     file: Option<std::fs::File>,
     path: PathBuf,
     written: u64,
@@ -1271,7 +1369,7 @@ struct LogFile {
 }
 
 impl LogFile {
-    fn create(path: &Path) -> Self {
+    pub fn create(path: &Path) -> Self {
         Self {
             file: std::fs::File::create(path).ok(),
             path: path.to_path_buf(),
@@ -1280,7 +1378,7 @@ impl LogFile {
         }
     }
 
-    fn line(&mut self, text: &str) {
+    pub fn line(&mut self, text: &str) {
         if self.written > self.part {
             self.file = None;
             let older = self.path.with_extension("1.log");

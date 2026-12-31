@@ -83,7 +83,10 @@ pub async fn install_app(app: &AppHandle) -> Result<(), String> {
 pub async fn check_all(app: &AppHandle) -> Result<Found, String> {
     let untrunc = async {
         if untrunc_update::is_installed(app) {
-            untrunc_update::check(app).await.ok().filter(|t| t.available)
+            untrunc_update::check(app)
+                .await
+                .ok()
+                .filter(|t| t.available)
         } else {
             None
         }

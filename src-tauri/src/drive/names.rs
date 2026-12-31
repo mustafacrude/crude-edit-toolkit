@@ -65,39 +65,13 @@ pub enum Renamed {
     NotAllowed,
 }
 
-/// How rclone fetches a file.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Route {
-    /// With the other files of a [`CopyRoot`], by its path below that root.
-    Copy { root: usize, path: String },
-    /// On its own, by ID: its name on disk isn't its name in Drive, or isn't unique there.
-    ById,
-}
-
-/// A Drive folder one `rclone copy` starts from. A folder whose own name can't be used to
-/// find it (a duplicate, or a changed name) gets one, so what's inside is found by ID.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CopyRoot {
-    /// None: the shared folder itself.
-    pub node: Option<usize>,
-    /// Its place below the destination, "/" between folders. Empty for the shared folder.
-    pub local: String,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Placed {
     /// Place below the destination, "/" between folders.
     pub local: String,
     pub renamed: Option<Renamed>,
-    /// Files only.
-    pub route: Option<Route>,
-}
-
-#[derive(Debug)]
-pub struct Layout {
-    /// One per node, in the same order.
-    pub placed: Vec<Placed>,
-    pub roots: Vec<CopyRoot>,
+    /// Nothing else in its Drive folder has this name, so the name alone finds it there.
+    pub only_one: bool,
 }
 
 /// Longest name Windows and macOS both take, in UTF-16 units and in UTF-8 bytes.
@@ -199,9 +173,14 @@ fn clash_key(name: &str) -> String {
     name.to_lowercase()
 }
 
-/// Works out where everything goes.
-pub fn lay_out(nodes: &[Node], rules: Rules) -> Layout {
+/// Works out where everything goes: one answer per node, in the same order.
+pub fn lay_out(nodes: &[Node], rules: Rules) -> Vec<Placed> {
     let on_disk = |n: &Node| matches!(n.kind, Kind::Folder | Kind::File { .. });
+
+    let mut same_name: HashMap<(Option<usize>, &str), usize> = HashMap::new();
+    for node in nodes {
+        *same_name.entry((node.parent, &node.name)).or_default() += 1;
+    }
 
     let mut folders: HashMap<Option<usize>, Vec<usize>> = HashMap::new();
     for (i, node) in nodes.iter().enumerate().filter(|(_, n)| on_disk(n)) {
@@ -216,9 +195,6 @@ pub fn lay_out(nodes: &[Node], rules: Rules) -> Layout {
             (name, renamed)
         })
         .collect();
-    // Shares its name with a neighbour, so neither can be found by path in Drive.
-    let mut shared = vec![false; nodes.len()];
-
     for siblings in folders.values() {
         let mut groups: HashMap<String, Vec<usize>> = HashMap::new();
         for &i in siblings {
@@ -235,7 +211,6 @@ pub fn lay_out(nodes: &[Node], rules: Rules) -> Layout {
         clashes.sort_by(|a, b| order(&nodes[a[0]], &nodes[b[0]]));
         for group in clashes {
             for (place, &i) in group.iter().enumerate() {
-                shared[i] = true;
                 if place == 0 {
                     continue;
                 }
@@ -254,51 +229,18 @@ pub fn lay_out(nodes: &[Node], rules: Rules) -> Layout {
         }
     }
 
-    let mut roots = vec![CopyRoot {
-        node: None,
-        local: String::new(),
-    }];
     let mut placed: Vec<Placed> = Vec::with_capacity(nodes.len());
-    // For folders: the root they're copied from, and their path below it.
-    let mut below: Vec<(usize, String)> = Vec::with_capacity(nodes.len());
-    let join = |dir: &str, name: &str| {
-        if dir.is_empty() {
-            name.to_string()
-        } else {
-            format!("{dir}/{name}")
-        }
-    };
-    for (i, node) in nodes.iter().enumerate() {
-        let (name, renamed) = &names[i];
-        let (local, (root, dir)) = match node.parent {
-            Some(p) => (join(&placed[p].local, name), below[p].clone()),
-            None => (name.clone(), (0, String::new())),
-        };
-        let plain = !shared[i] && *name == node.name && rclone_name(name) == *name;
-        let route = match node.kind {
-            Kind::File { .. } if plain => Some(Route::Copy {
-                root,
-                path: join(&dir, name),
-            }),
-            Kind::File { .. } => Some(Route::ById),
-            _ => None,
-        };
-        below.push(if node.kind == Kind::Folder && !plain {
-            roots.push(CopyRoot {
-                node: Some(i),
-                local: local.clone(),
-            });
-            (roots.len() - 1, String::new())
-        } else {
-            (root, join(&dir, name))
-        });
+    for (node, (name, renamed)) in nodes.iter().zip(names) {
         placed.push(Placed {
-            local,
-            renamed: *renamed,
-            route,
+            local: match node.parent {
+                Some(p) => format!("{}/{name}", placed[p].local),
+                None => name,
+            },
+            renamed,
+            only_one: same_name[&(node.parent, node.name.as_str())] == 1,
         });
     }
-    Layout { placed, roots }
+    placed
 }
 
 fn order(a: &Node, b: &Node) -> Ordering {
@@ -389,31 +331,23 @@ mod tests {
 
     /// ID to place on disk.
     fn places(nodes: &[Node], rules: Rules) -> HashMap<String, String> {
-        let layout = lay_out(nodes, rules);
         nodes
             .iter()
-            .zip(layout.placed)
+            .zip(lay_out(nodes, rules))
             .map(|(n, p)| (n.id.clone(), p.local))
             .collect()
     }
 
     #[test]
-    fn ordinary_folders_are_one_plain_copy() {
+    fn ordinary_names_are_left_alone() {
         let nodes = [
             folder("d", "Day 1", None),
             file("a", "A001.mp4", Some(0)),
             file("b", "notes [final].txt", None),
         ];
-        let layout = lay_out(&nodes, Rules::Windows);
-        assert_eq!(layout.roots.len(), 1);
-        assert_eq!(
-            layout.placed[1].route,
-            Some(Route::Copy {
-                root: 0,
-                path: "Day 1/A001.mp4".into()
-            })
-        );
-        assert!(layout.placed.iter().all(|p| p.renamed.is_none()));
+        let placed = lay_out(&nodes, Rules::Windows);
+        assert_eq!(placed[1].local, "Day 1/A001.mp4");
+        assert!(placed.iter().all(|p| p.renamed.is_none() && p.only_one));
     }
 
     #[test]
@@ -423,13 +357,13 @@ mod tests {
             made(file("old", "Clip.mp4", None), 10),
             made(file("mid", "Clip.mp4", None), 15),
         ];
-        let layout = lay_out(&nodes, Rules::Windows);
-        let names: Vec<&str> = layout.placed.iter().map(|p| p.local.as_str()).collect();
+        let placed = lay_out(&nodes, Rules::Windows);
+        let names: Vec<&str> = placed.iter().map(|p| p.local.as_str()).collect();
         assert_eq!(names, ["Clip (3).mp4", "Clip.mp4", "Clip (2).mp4"]);
-        // Even the one that keeps its name: by path, Drive could hand over any of them.
-        assert!(layout.placed.iter().all(|p| p.route == Some(Route::ById)));
-        assert_eq!(layout.placed[1].renamed, None);
-        assert_eq!(layout.placed[0].renamed, Some(Renamed::Duplicate));
+        // Even the one that keeps its name: by name, Drive could hand over any of them.
+        assert!(placed.iter().all(|p| !p.only_one));
+        assert_eq!(placed[1].renamed, None);
+        assert_eq!(placed[0].renamed, Some(Renamed::Duplicate));
     }
 
     #[test]
@@ -470,22 +404,10 @@ mod tests {
             folder("sub", "Audio", Some(1)),
             file("f3", "mic.wav", Some(4)),
         ];
-        let layout = lay_out(&nodes, Rules::Windows);
         let p = places(&nodes, Rules::Windows);
         assert_eq!(p["f1"], "Day.1/same.mp4");
         assert_eq!(p["f2"], "Day.1 (2)/same.mp4");
         assert_eq!(p["f3"], "Day.1 (2)/Audio/mic.wav");
-        // Each is copied from its own ID.
-        assert_eq!(layout.roots.len(), 3);
-        assert_eq!(layout.roots[2].node, Some(1));
-        assert_eq!(layout.roots[2].local, "Day.1 (2)");
-        assert_eq!(
-            layout.placed[5].route,
-            Some(Route::Copy {
-                root: 2,
-                path: "Audio/mic.wav".into()
-            })
-        );
     }
 
     #[test]
@@ -541,27 +463,19 @@ mod tests {
     }
 
     #[test]
-    fn changed_names_can_clash_and_are_fetched_by_id() {
+    fn changed_names_can_clash() {
         let nodes = [
             made(file("a", "a:b.mp4", None), 1),
             made(file("b", "a\u{ff1a}b.mp4", None), 2),
             folder("d", "Cam: A", None),
             file("in", "1.mp4", Some(2)),
         ];
-        let layout = lay_out(&nodes, Rules::Windows);
-        assert_eq!(layout.placed[0].renamed, Some(Renamed::NotAllowed));
-        assert_eq!(layout.placed[1].local, "a\u{ff1a}b (2).mp4");
-        assert_eq!(layout.placed[1].renamed, Some(Renamed::Duplicate));
-        assert_eq!(layout.placed[0].route, Some(Route::ById));
-        // The folder's own name is changed, so its contents are copied from its ID.
-        assert_eq!(layout.roots[1].local, "Cam\u{ff1a} A");
-        assert_eq!(
-            layout.placed[3].route,
-            Some(Route::Copy {
-                root: 1,
-                path: "1.mp4".into()
-            })
-        );
+        let placed = lay_out(&nodes, Rules::Windows);
+        assert_eq!(placed[0].renamed, Some(Renamed::NotAllowed));
+        assert_eq!(placed[1].local, "a\u{ff1a}b (2).mp4");
+        assert_eq!(placed[1].renamed, Some(Renamed::Duplicate));
+        assert!(placed[0].only_one, "their names differ in Drive");
+        assert_eq!(placed[3].local, "Cam\u{ff1a} A/1.mp4");
     }
 
     #[test]
@@ -571,10 +485,9 @@ mod tests {
             ..file("g", "Notes", None)
         };
         let nodes = [doc, file("f", "Notes", None)];
-        let layout = lay_out(&nodes, Rules::Windows);
-        assert_eq!(layout.placed[1].local, "Notes");
-        assert_eq!(layout.placed[1].renamed, None);
-        assert_eq!(layout.placed[0].route, None);
+        let placed = lay_out(&nodes, Rules::Windows);
+        assert_eq!(placed[1].local, "Notes");
+        assert_eq!(placed[1].renamed, None);
     }
 
     #[test]
@@ -606,7 +519,10 @@ mod tests {
             compare(5, 99_000, Some("abc"), same, || Some("def".into())),
             State::Differs
         );
-        assert_eq!(compare(5, 99_000, Some("abc"), same, || None), State::Differs);
+        assert_eq!(
+            compare(5, 99_000, Some("abc"), same, || None),
+            State::Differs
+        );
         assert_eq!(
             compare(5, 99_000, None, same, || Some("abc".into())),
             State::Differs
