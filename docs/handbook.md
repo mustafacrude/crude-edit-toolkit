@@ -520,7 +520,7 @@ There are two parts, and you can do either or both:
 
 ### Try it on something small first
 
-Make a Drive folder with two files of the same name, a Google Doc, a file with `:` in its name, an empty folder and one video over 256 MB. Download it once shared with "Anyone with the link", and once private. Then download it again: it should say everything is already here.
+Make a Drive folder with two files of the same name (upload both, then rename one to match the other), a Google Doc, a file with `:` in its name, an empty folder and one video over 256 MB. Download it once shared with "Anyone with the link", and once private. Then download it again: it should say everything is already here.
 
 ### Limits
 

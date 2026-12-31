@@ -118,7 +118,8 @@ files and folders; case-only collisions; a suffix that is itself taken; stable o
 characters; done, differs and missing; the setup file never holding a token; the log scrubber.
 
 End to end against a stand-in for Google on this computer, using the real rclone: a full copy, a rerun
-that downloads nothing, cancel then resume, and a changed local file that is left alone.
+that downloads nothing, cancel then resume, a changed local file that is left alone, a 300 MB file that
+comes in pieces, and a Shared Drive folder.
 
 By hand, with Mustafa, on a small real folder: a duplicate file, a duplicate folder, a Google Doc, a
 name with `:`, an empty folder and a file over 256 MB; once public, once private.
@@ -136,7 +137,12 @@ name with `:`, an empty folder and a file over 256 MB; once public, once private
 
 Proven with the real rclone against a stand-in for Google (`npm run test:drive`) and in the app on
 Windows: everything under Tests except the last paragraph, plus the encrypted config opening in rclone,
-sign-in asking for `drive.readonly` only, a lost connection, an expired sign-in, quota, a folder that
-won't fit, and carrying on after the app is killed.
+sign-in asking for `drive.readonly` only, a lost connection, quota then Retry failed, a folder that won't
+fit, and carrying on after the app is killed. An expired sign-in only in `npm run test:drive`.
 
-Not proven: anything against real Google, and anything on a Mac.
+The whole app, tests included, passes Rust's type check for the Mac (`cargo check` from Windows, with
+the C libraries stubbed). It hasn't been linked, built or run there.
+
+Not proven: anything against real Google, and anything on a Mac. With a real Shared Drive, look at the
+file downloads first: rclone fetches contents without `supportsAllDrives`, in its own Shared Drive mode
+too, so the stand-in doesn't insist on it there.
