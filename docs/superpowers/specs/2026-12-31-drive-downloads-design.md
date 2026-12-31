@@ -143,6 +143,8 @@ fit, and carrying on after the app is killed. An expired sign-in only in `npm ru
 The whole app, tests included, passes Rust's type check for the Mac (`cargo check` from Windows, with
 the C libraries stubbed). It hasn't been linked, built or run there.
 
-Not proven: anything against real Google, and anything on a Mac. With a real Shared Drive, look at the
+Mustafa tried public folders against real Google with the Windows test build on 2026-12-31: they work.
+
+Not proven: private folders and signing in against real Google, and anything on a Mac. With a real Shared Drive, look at the
 file downloads first: rclone fetches contents without `supportsAllDrives`, in its own Shared Drive mode
 too, so the stand-in doesn't insist on it there.
