@@ -120,9 +120,10 @@ Each of these is a separate program the app starts; none is part of the app's ow
  - FFmpeg (ffmpeg, ffprobe) ${ffCommit}  GPL-3.0-or-later (GPL builds, with x264, x265 and others; a different build on the Mac)
  - ExifTool ${tool("exiftool").version}          Artistic-1.0-Perl or GPL-1.0-or-later
  - TwitchDownloaderCLI ${tool("TwitchDownloaderCLI").version}  MIT
+ - rclone ${tool("rclone").version}            MIT
 
 Also, only if you use Repair damaged video: untrunc, which is NOT part of the installer.
-The app downloads it from its author's GitHub release when you ask (see 2f).
+The app downloads it from its author's GitHub release when you ask (see 2g).
 
 Exact files and their sha256 hashes: tools/manifest.json in the source repository.
 
@@ -179,7 +180,14 @@ ${read("licenses", "tools", "TwitchDownloader-COPYRIGHT.txt")}
 
 ${read("licenses", "tools", "TwitchDownloader-THIRD-PARTY-LICENSES.txt")}
 
---- 2f. untrunc  (https://github.com/anthwlock/untrunc)  -- downloaded on request, not bundled
+--- 2f. rclone ${tool("rclone").version}  (${tool("rclone").source})
+
+${read("licenses", "tools", "rclone-COPYING.txt")}
+
+The libraries built into it, and their versions, are listed in go.mod at
+https://github.com/rclone/rclone/blob/v${tool("rclone").version}/go.mod
+
+--- 2g. untrunc  (https://github.com/anthwlock/untrunc)  -- downloaded on request, not bundled
 
 untrunc is copyright Federico Ponchio, Koen Meinders, anthwlock and contributors, and is
 licensed under the GNU General Public License, version 2 or (at your option) any later

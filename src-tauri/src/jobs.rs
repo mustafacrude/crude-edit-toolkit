@@ -189,7 +189,14 @@ impl Queue {
         remove_stray_logs(&logs_dir, &history);
         for job in history.iter_mut().filter(|j| !j.status.is_finished()) {
             job.status = Status::Interrupted;
-            job.error = Some("The app closed before this finished. Retry to run it again.".into());
+            job.error = Some(
+                if job.module == drive::MODULE {
+                    "The app closed before this finished. Resume gets the rest."
+                } else {
+                    "The app closed before this finished. Retry to run it again."
+                }
+                .into(),
+            );
             job.finished_at.get_or_insert_with(now_ms);
             let _ = db.save(job);
         }

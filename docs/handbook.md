@@ -20,6 +20,7 @@ Only use it on content you own or have permission to use.
 12. [Recipes](#12-recipes)
 13. [What's not built yet](#13-whats-not-built-yet)
 14. [Installing and uninstalling](#14-installing-and-uninstalling)
+15. [Setting up Google Drive](#15-setting-up-google-drive)
 
 ---
 
@@ -33,11 +34,12 @@ A desktop app that does the chores that come before editing in Premiere: getting
 | ffmpeg and ffprobe | Reading files, converting, cutting, joining, extracting |
 | exiftool | Reading and removing image metadata |
 | TwitchDownloaderCLI | Twitch chat replays |
+| rclone | Google Drive folders |
 | untrunc (Windows, downloaded on request) | Repairing recordings that were cut off |
 
-They come with the app, at pinned versions with checked hashes. Nothing is installed elsewhere, nothing runs at startup, there is no account, and nothing is sent anywhere except the requests the download tools make to the sites you ask for.
+They come with the app, at pinned versions with checked hashes. Nothing is installed elsewhere, nothing runs at startup, the app has no account of its own, and nothing is sent anywhere except the requests the download tools make to the sites you ask for.
 
-It never edits your originals. Everything it makes is a new file, and it never overwrites an existing one.
+It never edits your originals. Everything it makes is a new file, and it never overwrites an existing one. The one exception is a Google Drive folder, where you can choose to replace files that are different, and it always asks first.
 
 ## 2. Finding your way around
 
@@ -50,6 +52,7 @@ Drop video, images or a whole folder anywhere in the app, paste a link, or press
 - **A file** is inspected in a second or two and gets a preview: a frame from a video, or the picture itself. The card lists what Premiere will struggle with (a codec it can't read, variable frame rate, audio it doesn't support, hidden metadata or C2PA), then the best fix in a **Recommended** box with one button. Other tools that fit the file sit underneath as small buttons.
 - **A link to a picture** (an image address, or a Google or Bing Images result) gets a **Save image** button instead; so does a picture you copied in a browser and pasted. See [Save from the web](#save-from-the-web).
 - **A link** is looked up, then shows the site's preview picture, its title, length, the best H.264 quality on offer and whether it has chapters, subtitles or a chat replay. **Download** gets it with the defaults; **More options** opens the Download screen.
+- **A Google Drive folder** gets a **See what's in it** button, which opens it on the Download screen. See [Google Drive folders](#google-drive-folders).
 - **A playlist or channel** shows how many videos it has and the first few. A playlist has a **Download all** button; a channel asks which part first (Videos, Live, Shorts), then how many.
 - A folder expands into the media files inside it, and each gets its own card.
 
@@ -172,6 +175,27 @@ A **set** goes into its own folder, with the set's name as the album and the run
 
 Titles are left as the uploader wrote them. "Artist - Track" is common there, but so is a track's name with a dash in it, so the app doesn't guess: the artist tag is the account that posted it.
 
+### Google Drive folders
+
+Paste the link of a shared folder on Home or Download (in Drive: open the folder, **Share**, **Copy link**). The app reads the folder and shows its name, how many files it has, their total size, what's still missing on this computer and how much space is free. If it won't fit, **Download** stays off.
+
+You get the folder exactly as it is in Drive: same names, same folders inside, empty ones too, and no zips. Before it starts you're told about anything that can't be the same:
+
+- **Two files with one name.** Drive allows that, a computer doesn't. Both are downloaded: the oldest keeps the name and the next becomes `Clip (2).mp4`. The numbering is the same every time.
+- **Names Windows doesn't allow** (`: ? * < > | "`, or a dot at the end) get a look-alike character: `Take: 1.mp4` becomes `Take： 1.mp4`.
+- **Google Docs, Sheets and Slides** only exist in Google, so they're listed and skipped. So are files whose owner turned downloading off, and shortcuts to things that are gone.
+- **Files that are different on your computer.** You choose: **Keep mine** (the default) or **Replace with Drive's**. Nothing is overwritten unless you pick that, and a file you change after choosing is still left alone.
+
+While it runs you see the whole folder and each file, with speed and time left. **Cancel** keeps every file that finished. **Resume** gets the rest, and so does pasting the link again another day: files that are already there and complete are never downloaded twice. A file that was only part-way starts again from its beginning.
+
+At the end it counts what was downloaded, already here, skipped and failed. **Retry failed** gets only what's missing, **Open folder** opens it, and **Copy log** copies the details for whoever is helping you. The log never holds passwords or keys.
+
+**Public or private.** A folder shared with "Anyone with the link" needs no sign-in. For a private one, press **Sign in with Google**: your browser opens, and you use the account the folder is shared with. The app asks Google for read-only access, so it can't change or delete anything in Drive. **Sign out** is in Settings → Google Drive.
+
+**The first time**, the app asks for a Drive setup file. Someone on your team makes it once and sends it to you; import it and you're done. If that someone is you, see [Setting up Google Drive](#15-setting-up-google-drive).
+
+**Files at once** (under Advanced) is 8 unless you change it. 16 can help on a very fast connection; 4 is kinder to a slow drive. The speed limit in Settings → Performance counts for a whole Drive folder. One Drive folder downloads at a time; others wait in the queue.
+
 ### What to expect from each site
 
 | Site | Best to expect | Good to know |
@@ -280,6 +304,9 @@ Usually a third smaller than JPEG at the same quality. Quality 85 looks the same
 | | File names | Template using `{title}`, `{uploader}`, `{upload_date}`, `{id}`, `{site}`. Shows a live example. |
 | | Playlist memory | How many downloads playlist, channel and set runs remember; **Forget them** clears it. |
 | Sign-in | Off / From my browser / From a cookies.txt file | See [section 4](#members-only-and-age-restricted-videos). |
+| Google Drive | Import a setup file | Turns on Drive downloads. See [section 15](#15-setting-up-google-drive). |
+| | Sign in / Sign out | For private folders. Signing out deletes the saved sign-in from this computer. |
+| | Save the setup file for teammates | What your team imports. Treat it like a password. |
 | Encoding | Use | Automatic (the fastest encoder that passes a real test), a specific graphics card family, or CPU only. **Test again** re-runs the test. |
 | Performance | Downloads at once | 1–6, default 3. Converting always runs one at a time. |
 | | Speed limit per download | No limit, or 2 / 5 / 10 / 25 MB/s for each download. |
@@ -292,7 +319,7 @@ Usually a third smaller than JPEG at the same quality. Quality 85 looks the same
 Settings → **Updates and notifications**.
 
 - **The app.** When it opens (at most once a day) the app looks for a newer version. If there is one, **Update available** appears in the top bar. Opening it shows the version and what's new; **Install and restart** downloads it, checks its signature and restarts into it. It won't install while jobs are running, because restarting would stop them. Your settings and history carry over.
-- **yt-dlp.** Sites change constantly and an old yt-dlp is what breaks first, so it can be updated between app releases. The new copy comes from yt-dlp's own GitHub release, is checked against that release's published checksum, and is run once before it's used. It's kept in the app's data folder; the copy that came with the app is never touched, and **Use the built-in one** goes back to it. A new app version brings its own yt-dlp and drops any downloaded copy. The other tools (ffmpeg, Deno, ExifTool, TwitchDownloaderCLI) update with the app.
+- **yt-dlp.** Sites change constantly and an old yt-dlp is what breaks first, so it can be updated between app releases. The new copy comes from yt-dlp's own GitHub release, is checked against that release's published checksum, and is run once before it's used. It's kept in the app's data folder; the copy that came with the app is never touched, and **Use the built-in one** goes back to it. A new app version brings its own yt-dlp and drops any downloaded copy. The other tools (ffmpeg, Deno, ExifTool, TwitchDownloaderCLI, rclone) update with the app.
 - **untrunc.** Only once you've downloaded it for Repair damaged video. Its author publishes new builds under one rolling "latest" release, so a version is the build's commit (like `87a5d92`). The daily check also looks for a newer one, and Settings has an **Update untrunc** button; the old build is removed once the new one passes its test run. It won't update while jobs are running.
 - **Nothing installs by itself.** Looking for updates only looks. You can turn the launch check off here, and **Check for updates** works any time.
 - **A notification** appears when the whole queue finishes while the app isn't in front ("Done: clip.mp4", "All 3 jobs are done", "2 done, 1 couldn't be finished"). Untick the option to turn it off.
@@ -312,6 +339,7 @@ The toolkit is built so a long or mistaken job can't take your computer down. Wh
 - **Hangs.** A tool that prints nothing for 30 minutes is stopped. Quick checks (reading a file, testing an encoder) are stopped after 30–60 seconds; a damaged file or a network drive that stopped answering can't freeze the app.
 - **Work in flight.** One conversion at a time; 3 downloads at once (changeable); only 3 link lookups and 3 file inspections at a time, so pasting fifty links or dropping a huge folder queues politely.
 - **The queue and files.** At most 2500 jobs waiting or running; history keeps 500 jobs; a job's log keeps its latest 8 MB (and one older part); over-long tool output lines are cut; a cookies file over 20 MB or a link over 4,096 characters is refused; at most 100 sections per download.
+- **Drive folders.** One at a time, up to 16 files at once. It checks for room before it starts and again before each file, and always leaves some of the drive free.
 - **Sites.** Playlist downloads pace their requests and back off on retries, retries and connections time out, and an optional speed limit keeps your connection usable. A "too many requests" reply says to wait a few minutes.
 - **One copy.** Opening the app twice brings the first window forward instead of starting a second copy that would fight over the same files.
 - **Sleep.** On Windows the computer won't go to sleep by itself while jobs run (closing a laptop lid still does).
@@ -324,7 +352,8 @@ The toolkit is built so a long or mistaken job can't take your computer down. Wh
 
 **What it never does**
 
-- Overwrite or delete a file it didn't create.
+- Overwrite or delete a file it didn't create, unless you chose **Replace with Drive's** for it.
+- Change anything in your Google Drive. It only ever asks Google to read.
 - Build a command as one string for a shell: every command is a list of arguments, so a file called `clip; del *.*` is just a file name.
 - Run anything at startup, or in the background after you close it.
 
@@ -338,6 +367,8 @@ Windows: `%APPDATA%\net.crudes.edittoolkit\`. Mac: `~/Library/Application Suppor
 | Job history | `history.sqlite` |
 | Job logs | `logs\<job id>.log` (and `.1.log` for older output of a long job) |
 | Crash log | `logs\crash.log` |
+| Google Drive setup and sign-in | `drive\rclone.conf`, encrypted. Its password is in Windows Credential Manager (or the Mac's Keychain). An rclone of your own is never touched. |
+| Drive files on their way in | `_unfinished-drive-downloads` inside the folder being downloaded; removed when it ends |
 | Playlist memory | `download-archive.txt` |
 | Encoder test results | `encoders.json` |
 | Scratch files | `tmp\` (emptied every time the app starts) |
@@ -380,6 +411,12 @@ Every failed job shows a one-sentence reason, and the full tool output is in its
 | YouTube blocked this download | YouTube is rate-limiting or changed something | Press **Update and retry**, or wait a few minutes |
 | The site is limiting how fast you can download | HTTP 429 | Wait a few minutes |
 | Showed no sign of life for 30 minutes | A connection dropped | Retry |
+| This folder is private | It isn't shared with "Anyone with the link" | Sign in with an account it's shared with, or ask its owner to share it |
+| That account can't open this folder | You're signed in to Google as someone it isn't shared with | **Use another Google account**, or ask its owner to share it with you |
+| Your Google sign-in has expired | Google ended it, often after a password change | Sign in again; the download carries on |
+| Google has paused downloads of this file | Too many people downloaded it lately | Wait up to a day, then **Retry failed**. The other files aren't affected |
+| The owner has turned off downloading | They chose that in Drive's sharing settings | Ask them to allow downloads |
+| The connection to Google was lost | The internet dropped | Check it, then **Resume** |
 | The tools light is red | A bundled tool is missing or won't start | Settings → Tools → Check again; reinstall the app |
 
 If a chrome-based browser's cookies don't work for sign-in, use Firefox or a `cookies.txt` file; Chrome and Edge lock their cookies on Windows.
@@ -414,6 +451,8 @@ If a chrome-based browser's cookies don't work for sign-in, use Firefox or a `co
 
 **Let a render run while you edit.** Settings → Performance → set the CPU to 50%. Premiere stays smooth; the conversion takes longer.
 
+**Pull a whole shoot from Google Drive.** Paste the folder's link, check the size and where it's going, press **Download**. If your connection drops overnight, press **Resume** in the morning. When someone adds files later, paste the same link: only the new ones come down.
+
 ## 13. What's not built yet
 
 Planned, not in the app today:
@@ -423,8 +462,67 @@ Planned, not in the app today:
 
 ## 14. Installing and uninstalling
 
-**Windows.** Run the installer from the Releases page. It installs for your user only (no admin password) into `%LOCALAPPDATA%\Crude's Edit Toolkit`, adds a Start menu entry and an entry under **Settings → Apps → Installed apps**, and never starts with Windows. The first time, SmartScreen may say "Windows protected your PC" (the installer isn't signed with a paid certificate): **More info → Run anyway**.
+**Windows.** Run the installer from the Releases page. It installs for your user only (no admin password) into `%LOCALAPPDATA%\Crude's Edit Toolkit`, adds a Start menu entry and an entry under **Settings → Apps → Installed apps**, and never starts with Windows. The first time, SmartScreen may say "Windows protected your PC" (the installer isn't signed with a paid certificate): **More info → Run anyway**. If Windows' **Smart App Control** is on (it is on some new PCs), it blocks unsigned apps with no way to allow a single one; the only way past it is turning it off in Windows Security → App & browser control, which leaves the PC less protected, so that's your call.
 
 To uninstall, use Settings → Apps → Installed apps → Crude's Edit Toolkit → Uninstall. That removes the program, the bundled tools, the Start menu entry and the right-click menu entry. Ticking **Delete the application data** also removes settings, history and logs (the folder in section 10). Your downloads and processed files are never touched.
 
 **Mac (Apple Silicon, preview).** Drag the app to Applications and open it; macOS will refuse the first time, so go to **System Settings → Privacy & Security** and click **Open Anyway** (right-click → Open no longer works). To remove it, drag the app to the Trash; the settings folder in section 10 stays unless you delete it.
+
+## 15. Setting up Google Drive
+
+One person does this once, then sends everyone else a small file. It's free. Google changes these pages now and then, so a button may have a slightly different name.
+
+There are two parts, and you can do either or both:
+
+| Part | What it lets people do | What it makes |
+|---|---|---|
+| Public folders | Download folders shared with "Anyone with the link", without signing in | A service account: a robot Google account that can only see what anyone can see |
+| Private folders | Sign in with their own Google account and download what's shared with them | A client ID: the app's name badge at Google |
+
+### First: a project
+
+1. Open [console.cloud.google.com](https://console.cloud.google.com) and sign in.
+2. Click the project picker at the top, then **New project**. Call it something like *Toolkit Drive* and create it. Make sure it's the one selected.
+3. In the menu, open **APIs & Services → Library**, search for **Google Drive API**, open it and press **Enable**.
+
+### Public folders: the service account
+
+1. Open **IAM & Admin → Service Accounts** and press **Create service account**.
+2. Give it a name, such as *drive-reader*, and continue. **Leave the roles empty** and finish. It needs no access to anything.
+3. Click the new account, open **Keys**, then **Add key → Create new key → JSON → Create**. A file downloads.
+4. In the toolkit, open **Settings → Google Drive → Import a setup file** and pick that file. *Public folders* now says **Ready**.
+
+**If Google says creating keys is disabled:** newer company (Workspace) accounts block it by default. Either ask your Google admin to allow it for this one project, or make the project with a personal Google account instead. That works just as well here, because the robot only opens folders anyone can open.
+
+### Private folders: the client ID
+
+1. Open **Google Auth Platform** (search for it at the top) and press **Get started**.
+2. Fill in the app name (editors see it when they sign in) and your email address.
+3. For **Audience**, choose:
+   - **Internal** if everyone who'll use it is in the same Google Workspace. No warnings, no limits. This is the easy one.
+   - **External** if not, for example when some people use Gmail.
+4. Add your email address as the contact, agree, and create it.
+5. **External only:** open **Audience** and press **Publish app**. If you leave it in *Testing*, everyone is signed out after 7 days. Google may ask for a homepage and a privacy policy link under **Branding** first.
+6. Open **Clients → Create client**, choose **Desktop app**, name it and press **Create**. Press **Download JSON** right away; Google shows the secret only once.
+7. In the toolkit, import that file the same way. It's added to what's already there. (You can also use **Type in a client ID**.)
+
+**What people see with External:** the first time they sign in, Google says it hasn't verified this app. They click **Advanced**, then **Go to** *(your app name)*. Google allows 100 people in total for an app like this. If a company account says the app is blocked, that company's Google admin has to allow it.
+
+### Send it to your team
+
+1. In **Settings → Google Drive**, press **Save the setup file for teammates**.
+2. Send them the app (the installer from the [Releases page](https://github.com/mustafacrude/crude-edit-toolkit/releases/latest)) and the setup file. Tell them to expect the warning in [section 14](#14-installing-and-uninstalling) the first time they open the app.
+3. They paste a Drive link, press **Import a setup file** and pick it.
+
+**Treat the setup file like a password.** Send it privately, never in a public channel, and don't put it in a code repository. It holds the client ID, its secret and the robot's key. It never holds your sign-in: everyone signs in as themselves.
+
+**If it gets out, or someone leaves:** in Google Cloud, delete the key under **Service Accounts → Keys** and the client under **Clients**, make new ones, import them, and send a new file. The old file stops working.
+
+### Try it on something small first
+
+Make a Drive folder with two files of the same name, a Google Doc, a file with `:` in its name, an empty folder and one video over 256 MB. Download it once shared with "Anyone with the link", and once private. Then download it again: it should say everything is already here.
+
+### Limits
+
+- Google lists a limit of 1 TiB of downloads a day for each Google Cloud project, shared by everyone using your setup file. A single file that many people download can also be paused by Google for up to a day; the app tells you which.
+- On a Mac, the Keychain may ask for permission again after the app updates. Choose **Always Allow**.

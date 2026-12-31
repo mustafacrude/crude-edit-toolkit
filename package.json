@@ -8,6 +8,7 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "test": "node --test \"tests/*.test.ts\"",
+    "test:drive": "cargo test --manifest-path src-tauri/Cargo.toml --lib drive::e2e -- --ignored --test-threads=5",
     "preview": "vite preview",
     "tauri": "tauri",
     "tools": "node scripts/fetch-tools.mjs",

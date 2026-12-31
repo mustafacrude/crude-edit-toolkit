@@ -10,6 +10,7 @@ Only use it on content you own or have permission to use.
 
 - **Download** from YouTube, Twitch, SoundCloud and most other sites, as H.264 + AAC by default so Premiere opens it as-is, or just the sound. Music sites keep their original audio with tags and cover art, or give you an MP3 or a WAV. Cut just the parts you want while downloading, save thumbnails, subtitles and chapters, and use your sign-in for members-only or age-restricted videos.
 - **Playlists and channels** with a date range or "newest N", a folder per playlist, and a memory of what it already saved, so running a channel again only gets what's new.
+- **Google Drive folders**, exactly as they are in Drive: same names, same folders, no zips. Checks what fits before it starts, resumes where it stopped, keeps both files when two share a name, and says what it had to skip or rename. Folders shared with "Anyone with the link" need no sign-in; private ones use each person's own Google account, read-only. It needs [a one-time setup with your own Google project](docs/handbook.md#15-setting-up-google-drive).
 - **Chat replays** as JSON: Twitch VODs and clips (trimmed to the section you download) and YouTube live-stream chat.
 - **Make footage Premiere-safe**: H.264 at a constant frame rate with AAC audio, every audio track kept. Plus remux, constant-frame-rate fix, a full re-encode panel, proxies (ProRes Proxy or DNxHR LB) and compress-to-a-size (Discord's 10 MB and friends).
 - **Repair a cut-off recording** (Windows): rebuild an MP4 or MOV that was never finished, using a working video from the same camera, with [untrunc](https://github.com/anthwlock/untrunc), which is downloaded on request and kept up to date from Settings.
@@ -18,7 +19,7 @@ Only use it on content you own or have permission to use.
 - **Inspect on drop**: it reads each file and says in plain words what Premiere will struggle with, then recommends the fix.
 - **Two modes**: *Simple* gives three guided screens (download a video, fix a video for editing, images) with sensible defaults, *Pro* gives every setting. A short first-run setup checks your download folder, graphics card and tools, and a failed job says what went wrong in plain words with a button that helps.
 
-It never edits your originals, never overwrites a file, and runs nothing at startup. No account, no tracking.
+It never edits your originals, never overwrites a file without asking, and runs nothing at startup. No account of its own, no tracking.
 
 Read the **[handbook](docs/handbook.md)** for how everything works, what each tool does, and recipes for common jobs. It is also inside the app: the book icon in the top bar.
 
@@ -46,7 +47,7 @@ You need [Node](https://nodejs.org), [Rust](https://rustup.rs) and the Visual St
 
 ```
 npm install
-npm run tools        # downloads the pinned yt-dlp, Deno, ffmpeg, exiftool and TwitchDownloaderCLI, and checks their hashes
+npm run tools        # downloads the pinned yt-dlp, Deno, ffmpeg, exiftool, TwitchDownloaderCLI and rclone, and checks their hashes
 npm run tauri dev    # opens the app with hot reload
 ```
 
@@ -57,7 +58,10 @@ Checks:
 ```
 cd src-tauri && cargo test && cargo clippy --all-targets
 npx tsc --noEmit && npm test
+npm run test:drive   # whole Drive downloads with the real rclone, against a stand-in for Google on this computer
 ```
+
+No Google client ID, secret or key belongs in this repository. `npm run test:drive` makes its own throwaway ones.
 
 Build the Windows installer yourself (needs the updater signing key; see [docs/releasing.md](docs/releasing.md)):
 
@@ -88,7 +92,7 @@ Adding a feature is a new file in `modules/` and one line in its list: the queue
 
 ## Bundled tools
 
-yt-dlp, Deno, FFmpeg (a GPL build), ExifTool and TwitchDownloaderCLI come with the app under their own licences. untrunc (GPL-2.0-or-later) is not bundled: the app downloads its author's release only when you ask for Repair damaged video. See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+yt-dlp, Deno, FFmpeg (a GPL build), ExifTool, TwitchDownloaderCLI and rclone come with the app under their own licences. untrunc (GPL-2.0-or-later) is not bundled: the app downloads its author's release only when you ask for Repair damaged video. See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 
 ## Not built yet
 

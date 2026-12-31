@@ -1,6 +1,6 @@
 # Type-checks the screens and runs the Rust tests and lints, when started by hand
 # (Actions tab > CI > Run workflow). It is not automatic: a run is a full Windows Rust
-# build plus about 560 MB of tool downloads, so small fixes shouldn't each trigger one.
+# build plus about 590 MB of tool downloads, so small fixes shouldn't each trigger one.
 # Run it before tagging a release.
 
 name: CI
@@ -55,3 +55,5 @@ jobs:
         working-directory: src-tauri
       - run: cargo test
         working-directory: src-tauri
+      # Whole Google Drive downloads with the real rclone, against a stand-in on this machine.
+      - run: npm run test:drive

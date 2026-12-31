@@ -99,7 +99,7 @@ export class Drive {
       modifiedTime: file.modified,
       ...(file.driveId ? { driveId: file.driveId } : {}),
       ...(file.resourceKey ? { resourceKey: file.resourceKey } : {}),
-      ...(native ? {} : { size: String(file.content.length), md5Checksum: createHash("md5").update(file.content).digest("hex") }),
+      ...(native ? {} : { size: String(file.size ?? file.content.length), md5Checksum: createHash("md5").update(file.content).digest("hex") }),
       ...(file.target
         ? { shortcutDetails: { targetId: file.target, targetMimeType: this.items.get(file.target)?.mimeType ?? "video/mp4" } }
         : {}),

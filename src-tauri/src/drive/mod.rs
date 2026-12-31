@@ -490,7 +490,7 @@ fn ending(view: &View) -> (Status, Option<String>) {
         Phase::Finished if view.failed > 0 => (
             Status::Failed,
             Some(format!(
-                "{} of {} couldn't be downloaded. Retry gets only what's missing.",
+                "{} of {} couldn't be downloaded. Resume gets only what's missing.",
                 view.failed,
                 files(view.files)
             )),

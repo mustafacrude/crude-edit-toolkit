@@ -10,6 +10,7 @@ Exact versions and download hashes are pinned in [tools/manifest.json](tools/man
 | FFmpeg (ffmpeg, ffprobe), Mac | 9.0.2, aagedal Apple Silicon GPL build `v9.0.2-1` | GPL-3.0-or-later | https://github.com/aagedal/ffmpeg-apple-silicon (source: FFmpeg 9.0.2 from ffmpeg.org plus the build scripts and patches at that tag) |
 | ExifTool | 13.71 | Artistic-1.0-Perl or GPL-1.0-or-later | https://exiftool.org |
 | TwitchDownloaderCLI | 1.56.5 | MIT | https://github.com/lay295/TwitchDownloader |
+| rclone | 1.76.1 | MIT | https://github.com/rclone/rclone |
 
 ## Downloaded on request, not bundled
 

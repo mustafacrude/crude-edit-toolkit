@@ -198,7 +198,7 @@ function DriveCheck() {
       <div className="flex items-center gap-3 rounded-[14px] border bg-card px-4 py-3">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="text-xs text-muted-foreground">Save to</span>
-          <span className="truncate font-mono text-xs selectable" title={preview?.dir ?? dest}>
+          <span className="font-mono text-xs break-all selectable">
             {preview?.dir ?? dest}
           </span>
         </div>
@@ -365,7 +365,7 @@ function DriveCheck() {
 
 /** Why the folder couldn't be read, with the way past it. */
 function Refused({ refusal, onAgain }: { refusal: Refusal; onAgain: () => void }) {
-  const { navigate } = useAppNav();
+  const { navigate, openSettings } = useAppNav();
   const { kind, message } = refusal;
   if (kind === "needsSetup")
     return (
@@ -380,7 +380,7 @@ function Refused({ refusal, onAgain }: { refusal: Refusal; onAgain: () => void }
               onClick={() => navigate("help")}
               className="rounded-sm text-foreground underline underline-offset-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
             >
-              follow the steps in the Handbook
+              follow section 15 of the Handbook
             </button>
             .
           </p>
@@ -407,6 +407,11 @@ function Refused({ refusal, onAgain }: { refusal: Refusal; onAgain: () => void }
         </Button>
         {kind === "noAccess" && message.includes("signed in") && (
           <DriveSignIn label="Use another Google account" onChange={onAgain} />
+        )}
+        {message.includes("setup file") && (
+          <Button size="sm" variant="ghost" onClick={() => openSettings("drive")}>
+            Open Drive settings
+          </Button>
         )}
       </div>
     </div>
@@ -579,7 +584,7 @@ function DriveEnd({ job, view, link }: { job: Job; view: DriveView | null; link:
         </span>
         <h2 className="text-[15px] font-semibold">{ending.heading}</h2>
       </div>
-      <p className="truncate font-mono text-xs text-muted-foreground selectable" title={job.outputs[0]}>
+      <p className="font-mono text-xs break-all text-muted-foreground selectable">
         {job.outputs[0]}
       </p>
       {view && (
@@ -711,7 +716,7 @@ function Details({
   children: ReactNode[];
 }) {
   return (
-    <details open={open} className="group flex flex-col gap-2">
+    <details open={open} className="group">
       <summary className="flex cursor-pointer list-none items-center gap-1 rounded-md text-[13px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
         <ChevronRight className="size-3.5 group-open:rotate-90" aria-hidden />
         {label}

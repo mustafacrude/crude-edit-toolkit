@@ -98,7 +98,7 @@ export function DriveSettings() {
               onClick={() => navigate("help")}
               className="rounded-sm text-foreground underline underline-offset-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
             >
-              follow the steps in the Handbook
+              follow section 15 of the Handbook
             </button>
             .
           </p>

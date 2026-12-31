@@ -51,7 +51,8 @@ Parallel files (4, 8 or 16; default 8) is under Advanced. The last destination i
 service account key. It is written from exactly those fields, never by copying the config, so it cannot
 hold a sign-in token. It does hold a private key, so the app says to share it only with the team.
 
-**Storage:** an rclone config of the app's own, encrypted by rclone. Its password is random and kept in
+**Storage:** an rclone config of the app's own, in rclone's encrypted format. The app writes it, because
+rclone leaves a config it creates itself unencrypted even when given a password. Its password is random and kept in
 Windows Credential Manager or the macOS Keychain. Sign out deletes the saved token.
 
 ## How it works
@@ -77,17 +78,21 @@ second file *or folder* with the same name.
 
 **Download.**
 
-- `rclone copy` (`sync/copy`) with an explicit list of only the files missing locally, `--immutable` as
-  a second guard, checksums on, multi-thread on. One copy for the main folder, plus one per folder whose
-  name collided, each rooted at that folder's ID.
-- Files whose own name collided, and files the person chose to replace, are fetched with rclone's
-  copy-by-ID. **That command overwrites without checking**, so the app re-checks the destination
-  immediately before each one.
-- Never sync, move, delete, purge or dedupe. A replaced file is only swapped once the new one is
-  complete and verified, so replacing needs room for both.
-- Cancel stops rclone's jobs. Finished files stay. **A file that was part-way restarts from zero**:
+- Changed while building: **every** file is fetched by its Drive ID (rclone's `backend copyid`), not
+  by one `sync/copy` with a list. One way for all files means duplicates need no special case, and
+  progress and failures are known per file. The app keeps 4, 8 or 16 going at once. Checksums and
+  multi-thread stay on.
+- Files arrive in `_unfinished-drive-downloads` inside the folder, named by a hash of their ID. A
+  complete, verified file is then moved into place by a system call that **refuses to replace**
+  anything. A replacement the person agreed to is checked again first: if their copy changed since they
+  agreed, it is kept.
+- An old file that needs a resource key can't be fetched by ID alone, so it is asked for by name
+  inside its folder.
+- Never sync, move, delete, purge or dedupe. Replacing needs room for both copies.
+- Cancel stops rclone, then deletes only the app's own unfinished pieces. Finished files stay. **A file that was part-way restarts from zero**:
   rclone deletes unfinished pieces and cannot resume inside a file. The app says so.
-- `stop_on_download_limit` stays off: one file over quota must not end the whole run.
+- One file over quota, blocked or gone doesn't end the run. A lost connection, a full disk or an expired
+  sign-in does, because every other file would fail too.
 
 **Errors** in plain words: no access, downloads turned off by the owner, quota exceeded, expired
 sign-in, lost connection, disk full. Logs pass through a scrubber before they are written or copied.
@@ -127,8 +132,11 @@ name with `:`, an empty folder and a file over 256 MB; once public, once private
   expire after 7 days.
 - README's "never overwrites a file" becomes "never overwrites a file without asking".
 
-## Not proven yet
+## Proven, and not
 
-Read in rclone's source or Google's docs, not yet run: a service account listing a public folder; rclone
-handing over its token over the local connection; per-folder root overrides sharing one saved token.
-These are checked first, before anything is built on them.
+Proven with the real rclone against a stand-in for Google (`npm run test:drive`) and in the app on
+Windows: everything under Tests except the last paragraph, plus the encrypted config opening in rclone,
+sign-in asking for `drive.readonly` only, a lost connection, an expired sign-in, quota, a folder that
+won't fit, and carrying on after the app is killed.
+
+Not proven: anything against real Google, and anything on a Mac.

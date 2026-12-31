@@ -612,6 +612,21 @@ async fn a_lost_connection_stops_it_and_resume_carries_on() {
 
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "end to end: npm run test:drive"]
+async fn a_folder_that_wont_fit_isnt_started() {
+    let mut w = World::new();
+    w.shoot(true);
+    w.file("small", "small.mp4", "ROOT-FOLDER", "small");
+    w.file("huge", "huge.mp4", "ROOT-FOLDER", "huge");
+    w.tell(json!({"change": {"id": "huge", "size": 9_000_000_000_000_000_u64}}));
+    let view = w.download(vec![]).await;
+    assert_eq!((view.phase, view.downloaded), (Phase::Stopped, 0), "{view:?}");
+    assert!(view.error.as_deref().unwrap().contains("won't fit"), "{view:?}");
+    assert_eq!(w.fetched(), Vec::<String>::new());
+    assert!(w.tree().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "end to end: npm run test:drive"]
 async fn old_links_with_a_key_work() {
     let mut w = World::new();
     w.tell(json!({"add": {"id": "ROOT-FOLDER", "name": "Shoot", "mimeType": FOLDER, "public": true, "resourceKey": "0-rootkey"}}));

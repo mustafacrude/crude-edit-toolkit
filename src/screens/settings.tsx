@@ -160,7 +160,7 @@ export function Settings() {
           <CardTitle>About</CardTitle>
           <CardDescription>
             Crude's Edit Toolkit 0.1.0. Runs entirely on this computer, with no
-            account and no tracking.
+            account of its own and no tracking.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-2">
