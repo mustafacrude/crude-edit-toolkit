@@ -71,6 +71,13 @@ export class Drive {
       ...item,
     };
     if (typeof file.content === "string") file.content = Buffer.from(file.content);
+    // A big file, different all the way through so a piece in the wrong place is noticed.
+    if (file.fill) {
+      file.content = Buffer.allocUnsafe(file.fill);
+      for (let i = 0; i + 4 <= file.fill; i += 4) file.content.writeUInt32LE((i * 2654435761) >>> 0, i);
+      delete file.fill;
+    }
+    if (file.content) file.md5 = createHash("md5").update(file.content).digest("hex");
     this.items.set(file.id, file);
     return file;
   }
@@ -99,7 +106,7 @@ export class Drive {
       modifiedTime: file.modified,
       ...(file.driveId ? { driveId: file.driveId } : {}),
       ...(file.resourceKey ? { resourceKey: file.resourceKey } : {}),
-      ...(native ? {} : { size: String(file.size ?? file.content.length), md5Checksum: createHash("md5").update(file.content).digest("hex") }),
+      ...(native ? {} : { size: String(file.size ?? file.content.length), md5Checksum: file.md5 }),
       ...(file.target
         ? { shortcutDetails: { targetId: file.target, targetMimeType: this.items.get(file.target)?.mimeType ?? "video/mp4" } }
         : {}),
@@ -168,13 +175,16 @@ async function handle(drive, req, res) {
 
   if (url.pathname === "/drive/v3/about") return json(res, { user: { emailAddress: "editor@example.com" } });
 
+  // Google hides what's in a Shared Drive from anyone who doesn't ask for it. Not checked for
+  // file contents: rclone never says so there, in its own Shared Drive mode either.
+  const says = (name) => url.searchParams.get(name) === "true";
   const one = /^\/drive\/v3\/files\/([^/]+)$/.exec(url.pathname);
   if (one) {
     const id = one[1];
     const media = url.searchParams.get("alt") === "media";
     drive.requests.push({ kind: media ? "media" : "get", id, who, range: req.headers.range });
     const file = drive.items.get(id);
-    if (!drive.visible(file, who, keys)) return fail(res, 404, "notFound", `File not found: ${id}.`);
+    if (!drive.visible(file, who, keys) || (file.driveId && !media && !says("supportsAllDrives"))) return fail(res, 404, "notFound", `File not found: ${id}.`);
     if (!media) return json(res, drive.view(file));
     if (file.quota) return fail(res, 403, "downloadQuotaExceeded", "The download quota for this file has been exceeded.");
     if (!file.canDownload) return fail(res, 403, "cannotDownloadFile", "This file cannot be downloaded by the user.");
@@ -188,6 +198,7 @@ async function handle(drive, req, res) {
     const name = /name='((?:[^'\\]|\\.)*)'/.exec(q)?.[1]?.replace(/\\(.)/g, "$1");
     const found = [...drive.items.values()]
       .filter((f) => parents.includes(f.parent) && drive.visible(drive.items.get(f.parent), who, keys))
+      .filter((f) => !f.driveId || (says("supportsAllDrives") && says("includeItemsFromAllDrives")))
       .filter((f) => name === undefined || f.name.toLowerCase() === name.toLowerCase());
     const from = Number(url.searchParams.get("pageToken") ?? 0);
     const size = drive.pageSize ?? 1000;

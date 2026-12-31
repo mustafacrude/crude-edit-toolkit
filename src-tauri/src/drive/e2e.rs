@@ -619,10 +619,87 @@ async fn a_folder_that_wont_fit_isnt_started() {
     w.file("huge", "huge.mp4", "ROOT-FOLDER", "huge");
     w.tell(json!({"change": {"id": "huge", "size": 9_000_000_000_000_000_u64}}));
     let view = w.download(vec![]).await;
-    assert_eq!((view.phase, view.downloaded), (Phase::Stopped, 0), "{view:?}");
-    assert!(view.error.as_deref().unwrap().contains("won't fit"), "{view:?}");
+    assert_eq!(
+        (view.phase, view.downloaded),
+        (Phase::Stopped, 0),
+        "{view:?}"
+    );
+    assert!(
+        view.error.as_deref().unwrap().contains("won't fit"),
+        "{view:?}"
+    );
     assert_eq!(w.fetched(), Vec::<String>::new());
     assert!(w.tree().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "end to end: npm run test:drive"]
+async fn a_big_file_comes_in_pieces_and_arrives_intact() {
+    use md5::{Digest, Md5};
+    let mut w = World::new();
+    w.shoot(true);
+    w.tell(json!({"add": {"id": "big", "name": "big.mp4", "parent": "ROOT-FOLDER", "fill": 300 * 1024 * 1024}}));
+    let seen = Mutex::new((0_u64, false));
+    let (_keep, cancel) = watch::channel(false);
+    let view = w
+        .download_until(
+            vec![],
+            |v| {
+                let mut seen = seen.lock().unwrap();
+                seen.0 = seen
+                    .0
+                    .max(v.active.iter().map(|a| a.bytes).max().unwrap_or(0));
+                seen.1 |= v.waiting;
+            },
+            cancel,
+        )
+        .await;
+    assert_eq!(
+        (view.phase, view.downloaded),
+        (Phase::Finished, 1),
+        "{view:?}"
+    );
+    let pieces = w
+        .requests()
+        .iter()
+        .filter(|r| r["kind"] == "media" && !r["range"].is_null())
+        .count();
+    assert!(pieces > 1, "it came in one piece");
+    let content = std::fs::read(w.out().join("big.mp4")).unwrap();
+    assert_eq!(content.len(), 300 * 1024 * 1024);
+    let right = (0..content.len() as u64 / 4).all(|n| {
+        let at = n as usize * 4;
+        // JavaScript's numbers lose the last bits of the biggest products; the checksum doesn't.
+        let made = (at as f64 * 2_654_435_761.0) as u64 as u32;
+        content[at..at + 4] == made.to_le_bytes()
+    });
+    assert!(
+        right,
+        "a piece is in the wrong place: {:x}",
+        Md5::digest(&content)
+    );
+    assert!(
+        !seen.into_inner().unwrap().1,
+        "never called a lost connection"
+    );
+    assert_eq!(w.tree(), ["big.mp4"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "end to end: npm run test:drive"]
+async fn a_shared_drive_folder_works_like_any_other() {
+    let mut w = World::new();
+    w.tell(json!({"add": {"id": "ROOT-FOLDER", "name": "Shoot", "mimeType": FOLDER, "driveId": "TEAM"}}));
+    w.tell(json!({"add": {"id": "cam", "name": "Cam", "parent": "ROOT-FOLDER", "mimeType": FOLDER, "driveId": "TEAM"}}));
+    w.tell(json!({"add": {"id": "a", "name": "a.mp4", "parent": "cam", "content": "team", "driveId": "TEAM"}}));
+    w.sign_in();
+    let view = w.download(vec![]).await;
+    assert_eq!(
+        (view.phase, view.downloaded),
+        (Phase::Finished, 1),
+        "{view:?}"
+    );
+    assert_eq!(w.read("Cam/a.mp4"), "team");
 }
 
 #[tokio::test(flavor = "multi_thread")]

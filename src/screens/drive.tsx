@@ -258,8 +258,8 @@ function DriveCheck() {
             <div className="flex flex-col gap-2.5 rounded-[12px] border border-status-warn/30 bg-status-warn/[0.05] p-3.5">
               <p className="text-[13px]">
                 {preview.differs === 1
-                  ? "1 file in this folder on your computer isn't the same as the one in Drive. It may be an older version, or one you changed."
-                  : `${count(preview.differs, "file")} in this folder on your computer aren't the same as the ones in Drive. They may be older versions, or ones you changed.`}
+                  ? "1 file in this folder on your computer isn't the same as the one in Drive. It may be an older version, one you changed, or from another Drive folder with the same name."
+                  : `${count(preview.differs, "file")} in this folder on your computer aren't the same as the ones in Drive. They may be older versions, ones you changed, or from another Drive folder with the same name.`}
               </p>
               <OptionCards
                 label="Which should be kept?"
@@ -510,7 +510,9 @@ function DriveJob({ id, link }: { id: string; link: string }) {
                   {file.path}
                 </span>
                 <span className="shrink-0 text-faint tabular-nums">
-                  {bytes(file.bytes)} of {bytes(file.size)}
+                  {file.size > 0 && file.bytes >= file.size
+                    ? "Checking it arrived intact…"
+                    : `${bytes(file.bytes)} of ${bytes(file.size)}`}
                 </span>
               </div>
               <Bar value={file.size > 0 ? file.bytes / file.size : 0} label={file.path} />

@@ -55,12 +55,15 @@ export default function App() {
   const queueInBar = mode === "pro" && !showQueue && screen !== "history";
   const [queueOpen, setQueueOpen] = useState(false);
 
+  const drive = download.driveJob != null || isDriveLink(download.url);
   const nav = {
     navigate: (to: Screen) => {
       setSettingsSection(null);
-      // A link opened with "More options" belongs to that visit only.
-      if (to !== "download")
-        setDownload((d) => ({ ...d, url: "", driveJob: null }));
+      // A link opened with "More options" belongs to that visit only. Settings and the
+      // Handbook are a detour from it, and Download pressed on a Drive folder starts afresh.
+      const detour = to === "settings" || to === "help";
+      if (to === "download" ? screen === "download" && drive : !detour)
+        setDownload((d) => ({ url: "", driveJob: null, nonce: d.nonce + 1 }));
       setScreen(to);
     },
     openSettings: (section: SettingsSection) => {
@@ -83,13 +86,13 @@ export default function App() {
   return (
     <AppNavProvider value={nav}>
       {/* Anything dropped or pasted, on any screen, lands on Home. */}
-      <IntakeProvider onArrive={() => setScreen("home")}>
+      <IntakeProvider onArrive={() => nav.navigate("home")}>
         {!settings.firstRunDone && <FirstRun />}
         <AppLayout
           mode={mode}
           screen={screen}
           downloadKey={download.nonce}
-          drive={download.driveJob != null || isDriveLink(download.url)}
+          drive={drive}
           blocked={!settings.firstRunDone}
           showQueue={showQueue}
           showBack={showBack}
@@ -97,7 +100,7 @@ export default function App() {
           queueOpen={queueOpen && queueInBar}
           onQueueOpen={setQueueOpen}
           onModeChange={(m) => void update({ mode: m })}
-          onNavigate={setScreen}
+          onNavigate={nav.navigate}
         />
       </IntakeProvider>
     </AppNavProvider>

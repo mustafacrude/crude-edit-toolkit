@@ -237,6 +237,11 @@ pub async fn drive_sign_in(app: AppHandle, drive: State<'_, Drive>) -> Result<Ac
     let (stop, mut stopped) = watch::channel(false);
     *drive.signing_in.lock().unwrap() = Some(stop);
     let open = |url: &str| {
+        // For trying the app against the stand-in for Google, which has no page to show.
+        #[cfg(debug_assertions)]
+        if let Ok(file) = std::env::var("CRUDE_TEST_BROWSER") {
+            return std::fs::write(file, url).map_err(|e| e.to_string());
+        }
         app.opener()
             .open_url(url, None::<&str>)
             .map_err(|_| "Couldn't open your browser.".to_string())

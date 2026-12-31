@@ -492,14 +492,14 @@ There are two parts, and you can do either or both:
 3. Click the new account, open **Keys**, then **Add key → Create new key → JSON → Create**. A file downloads.
 4. In the toolkit, open **Settings → Google Drive → Import a setup file** and pick that file. *Public folders* now says **Ready**.
 
-**If Google says creating keys is disabled:** newer company (Workspace) accounts block it by default. Either ask your Google admin to allow it for this one project, or make the project with a personal Google account instead. That works just as well here, because the robot only opens folders anyone can open.
+**If Google says creating keys is disabled:** newer company (Workspace) accounts block it by default. Either ask your Google admin to allow it for this one project, or make a second project with a personal Google account, just for the service account. That works just as well, because the robot only opens folders anyone can open. Keep the client ID below in the company project, and import both files; the toolkit puts them together.
 
 ### Private folders: the client ID
 
 1. Open **Google Auth Platform** (search for it at the top) and press **Get started**.
 2. Fill in the app name (editors see it when they sign in) and your email address.
 3. For **Audience**, choose:
-   - **Internal** if everyone who'll use it is in the same Google Workspace. No warnings, no limits. This is the easy one.
+   - **Internal** if everyone who'll use it is in the same Google Workspace. No warnings, no limits. This is the easy one. It's only offered when the project belongs to that Workspace.
    - **External** if not, for example when some people use Gmail.
 4. Add your email address as the contact, agree, and create it.
 5. **External only:** open **Audience** and press **Publish app**. If you leave it in *Testing*, everyone is signed out after 7 days. Google may ask for a homepage and a privacy policy link under **Branding** first.

@@ -789,21 +789,24 @@ fn move_new(from: &Path, to: &Path) -> std::io::Result<()> {
             return Ok(());
         }
         let error = std::io::Error::last_os_error();
-        // Drives that can't do that in one step (exFAT, some network drives).
-        if error.raw_os_error() == Some(libc::ENOTSUP) || error.raw_os_error() == Some(libc::EINVAL)
-        {
-            if to.symlink_metadata().is_ok() {
-                return Err(std::io::ErrorKind::AlreadyExists.into());
-            }
-            return std::fs::rename(from, to);
+        // Drives that can't refuse in one step (exFAT, some network drives).
+        match error.raw_os_error() {
+            Some(libc::ENOTSUP | libc::EINVAL) => move_onto_own(from, to),
+            _ => Err(error),
         }
-        Err(error)
     }
     #[cfg(not(any(windows, target_os = "macos")))]
-    {
-        std::fs::hard_link(from, to)?;
-        std::fs::remove_file(from)
-    }
+    move_onto_own(from, to)
+}
+
+/// [`move_new`] in two steps: takes the name with an empty file, which fails if anything has it,
+/// then moves over that.
+#[cfg(any(test, not(windows)))]
+fn move_onto_own(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::File::create_new(to)?;
+    std::fs::rename(from, to).inspect_err(|_| {
+        let _ = std::fs::remove_file(to);
+    })
 }
 
 /// Puts a finished file where it belongs. `agreed`: the local file it may replace.
@@ -1219,7 +1222,8 @@ async fn steps(
         let partly: u64 = active.values().map(|a| a.bytes).sum();
         let arrived = meter.add(view.done_bytes + partly);
         view.speed = arrived;
-        view.waiting = meter.quiet() && !active.is_empty();
+        // Once all of a file is here rclone reads it back to check it, which is quiet too.
+        view.waiting = meter.quiet() && active.values().any(|a| a.bytes < a.size);
         view.eta_secs =
             (arrived > 0).then(|| view.bytes.saturating_sub(view.done_bytes + partly) / arrived);
         view.active = active.values().cloned().collect();
@@ -1329,6 +1333,26 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("crude-test-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn moving_in_two_steps_never_replaces_either() {
+        let dir = scratch();
+        let (part, to) = (dir.join("a.part"), dir.join("a.mp4"));
+        std::fs::write(&part, "from drive").unwrap();
+        std::fs::write(&to, "mine").unwrap();
+        let refused = move_onto_own(&part, &to).unwrap_err();
+        assert_eq!(refused.kind(), std::io::ErrorKind::AlreadyExists);
+        assert_eq!(std::fs::read_to_string(&to).unwrap(), "mine");
+        std::fs::remove_file(&to).unwrap();
+        move_onto_own(&part, &to).unwrap();
+        assert_eq!(std::fs::read_to_string(&to).unwrap(), "from drive");
+        assert!(!part.exists());
+        // If the move fails, the name is given back.
+        let gone = dir.join("b.mp4");
+        assert!(move_onto_own(&part, &gone).is_err());
+        assert!(!gone.exists());
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
