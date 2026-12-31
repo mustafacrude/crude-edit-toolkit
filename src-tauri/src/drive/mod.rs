@@ -294,12 +294,6 @@ pub async fn drive_sign_out(drive: State<'_, Drive>) -> Result<AccountView, Stri
     drive.change(|account| account.token = None).await
 }
 
-/// Whether a pasted link belongs on the Drive screen.
-#[tauri::command]
-pub fn is_drive_link(link: String) -> bool {
-    link::is_drive_link(&link)
-}
-
 /// Reads the folder a link points at and compares it with what's in `dest`. Asking again for
 /// the same link only repeats the comparison, unless `again` is set.
 #[tauri::command]

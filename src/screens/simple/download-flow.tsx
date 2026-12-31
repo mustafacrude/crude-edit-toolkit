@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useAppNav } from "@/lib/app-nav";
+import { isDriveLink } from "@/lib/drive";
 import { useIntakeSink } from "@/lib/intake";
 import { START_FAILED, useJobs } from "@/lib/jobs";
 import { useSettings } from "@/lib/settings";
@@ -42,7 +43,7 @@ type Count = (typeof COUNTS)[number];
 
 /** Simple mode: paste a link, say how much, press the button. */
 export function DownloadFlow() {
-  const { downloadUrl, openSettings } = useAppNav();
+  const { downloadUrl, openDownload, openSettings } = useAppNav();
   const { settings } = useSettings();
   const { start, error: startError } = useJobs();
   const [url, setUrl] = useState(downloadUrl);
@@ -59,6 +60,7 @@ export function DownloadFlow() {
   const check = async (link: string, withSignIn = signIn) => {
     const trimmed = link.trim();
     if (!isLink(trimmed)) return;
+    if (isDriveLink(trimmed)) return openDownload(trimmed);
     latest.current = trimmed;
     setLookup({ state: "loading" });
     setIds(null);
@@ -161,7 +163,7 @@ export function DownloadFlow() {
   return (
     <FlowFrame
       title="Download a video or track"
-      intro="Paste a link from YouTube, Twitch, SoundCloud or 1,800 other sites."
+      intro="Paste a link from YouTube, Twitch, SoundCloud or 1,800 other sites, or a shared Google Drive folder."
       step={info ? 2 : 1}
       steps={3}
     >

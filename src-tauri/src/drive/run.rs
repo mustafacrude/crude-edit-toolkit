@@ -287,7 +287,7 @@ pub struct Replace {
 #[derive(Clone, Debug)]
 pub struct FileItem {
     id: String,
-    /// Its name in Drive, and the folder there it's in. For [`Get::from_folder`].
+    /// Its name in Drive, and the folder there it's in. For [`Get::through_folder`].
     name: String,
     folder: (String, Option<String>),
     keyed: bool,
@@ -856,7 +856,7 @@ impl Get {
 
     /// The other way, for old links that need a key: asking by ID alone doesn't send it, but
     /// asking for a name inside its folder does. Only when the name is the only one there.
-    async fn from_folder(&self, rclone: &Rclone, remote: &str) -> Result<(), String> {
+    async fn through_folder(&self, rclone: &Rclone, remote: &str) -> Result<(), String> {
         let (id, key) = &self.item.folder;
         let mut from = json!({"_name": remote, "root_folder_id": id});
         if let Some(key) = key {
@@ -889,7 +889,7 @@ impl Get {
             && self.item.only_one
             && (self.item.keyed || self.item.folder.1.is_some())
         {
-            result = self.from_folder(rclone, remote).await;
+            result = self.through_folder(rclone, remote).await;
         }
         result.map_err(|said| (read_failure(&said), said))?;
         let (part, to, agreed) = (
@@ -1122,7 +1122,9 @@ async fn steps(
     }
 
     let at_once = usize::from(options.parallel.clamp(1, 16));
-    let mut running: JoinSet<(Get, Result<(), (FailKind, String)>)> = JoinSet::new();
+    /// A file that was fetched, or why it wasn't and what rclone said.
+    type Fetched = (Get, Result<(), (FailKind, String)>);
+    let mut running: JoinSet<Fetched> = JoinSet::new();
     let mut active: BTreeMap<String, Active> = BTreeMap::new();
     let mut waiting: VecDeque<(Instant, Get)> = VecDeque::new();
     let mut fatal: Option<FailKind> = None;

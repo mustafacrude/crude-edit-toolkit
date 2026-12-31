@@ -17,6 +17,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { DownloadSettings } from "@/screens/settings-downloads";
+import { DriveSettings } from "@/screens/settings-drive";
 import { EncodingSettings } from "@/screens/settings-encoding";
 import { PerformanceSettings } from "@/screens/settings-performance";
 import { UpdateSettings } from "@/screens/settings-updates";
@@ -75,6 +76,7 @@ export function Settings() {
       <h1 className="text-xl font-semibold tracking-tight">Settings</h1>
 
       <DownloadSettings />
+      <DriveSettings />
       <EncodingSettings />
       <PerformanceSettings />
       <UpdateSettings />

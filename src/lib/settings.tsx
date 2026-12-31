@@ -16,6 +16,8 @@ const DEFAULTS: Settings = {
   firstRunDone: true, // a plain browser has no tools to set up
   notifyWhenDone: true,
   checkForUpdates: true,
+  driveDir: "",
+  driveParallel: 8,
 };
 
 interface SettingsState {

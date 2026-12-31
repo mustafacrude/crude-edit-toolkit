@@ -5,7 +5,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 export { isTauri };
 
-export type ToolId = "yt-dlp" | "deno" | "ffmpeg" | "ffprobe" | "exiftool" | "twitch-downloader" | "untrunc";
+export type ToolId = "yt-dlp" | "deno" | "ffmpeg" | "ffprobe" | "exiftool" | "twitch-downloader" | "untrunc" | "rclone";
 
 export interface ToolInfo {
   id: ToolId;
@@ -42,6 +42,10 @@ export interface Settings {
   firstRunDone: boolean;
   notifyWhenDone: boolean;
   checkForUpdates: boolean;
+  /** Where the last Google Drive folder went. Empty: the downloads folder. */
+  driveDir: string;
+  /** Files a Drive download fetches at once: 4, 8 or 16. */
+  driveParallel: number;
 }
 
 // ---- tools (modules) and their settings forms ----
@@ -290,7 +294,7 @@ export function isImageLink(link: string): boolean {
 }
 export const pickCookiesFile = () => invoke<string | null>("pick_cookies_file");
 
-export type SettingsSection = "signin" | "downloads" | "encoding" | "performance" | "tools" | "updates";
+export type SettingsSection = "signin" | "downloads" | "drive" | "encoding" | "performance" | "tools" | "updates";
 
 export type Fix =
   | { kind: "openSettings"; section: SettingsSection }

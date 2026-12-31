@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useAppNav } from "@/lib/app-nav";
+import { isDriveLink } from "@/lib/drive";
 import { bytes } from "@/lib/format";
 import { START_FAILED, useJobs } from "@/lib/jobs";
 import { PAGE_FRAME } from "@/lib/page";
@@ -46,7 +47,7 @@ type ChatChoice = "none" | "with" | "only";
 const SOUND_QUALITIES: DownloadOptions["quality"][] = ["audio", "mp3", "wav"];
 
 export function Download() {
-  const { downloadUrl, navigate } = useAppNav();
+  const { downloadUrl, openDownload, navigate } = useAppNav();
   const { settings } = useSettings();
   const { start, error: startError } = useJobs();
   const [url, setUrl] = useState(downloadUrl);
@@ -110,6 +111,7 @@ export function Download() {
   const check = async (link = url, withSignIn = signIn) => {
     const trimmed = link.trim();
     if (!isLink(trimmed)) return;
+    if (isDriveLink(trimmed)) return openDownload(trimmed);
     lastChecked.current = `${trimmed}|${withSignIn}`;
     setFetched({ state: "loading" });
     setQueued(false);
@@ -322,7 +324,7 @@ export function Download() {
           id="download-url"
           value={url}
           aria-label="Link"
-          placeholder="Paste a YouTube, Twitch, SoundCloud or other link"
+          placeholder="Paste a YouTube, Twitch, SoundCloud, Google Drive folder or other link"
           className={cn(
             "h-10 rounded-[10px] bg-card",
             url && "font-mono text-[13px]",

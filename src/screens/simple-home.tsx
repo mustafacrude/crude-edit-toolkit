@@ -35,7 +35,7 @@ const CHOICES: Choice[] = [
     screen: "download",
     icon: Download,
     title: "Download a video or track",
-    body: "YouTube, Twitch, SoundCloud and 1,800 other sites. The whole thing, or only the sound.",
+    body: "YouTube, Twitch, SoundCloud and 1,800 other sites, or a shared Google Drive folder.",
   },
   {
     screen: "video",
@@ -119,7 +119,7 @@ export function SimpleHome({
         <Input
           value={link}
           aria-label="Link"
-          placeholder="Paste a YouTube, Twitch, SoundCloud or image link"
+          placeholder="Paste a YouTube, Twitch, SoundCloud, Google Drive or image link"
           className="h-11 border-0 bg-transparent text-[15px] shadow-none focus-visible:ring-0 dark:bg-transparent"
           onChange={(e) => setLink(e.target.value)}
         />

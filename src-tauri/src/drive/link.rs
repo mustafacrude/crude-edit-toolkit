@@ -21,11 +21,6 @@ fn is_id(s: &str) -> bool {
     s.len() >= 10 && is_token(s)
 }
 
-/// Whether a pasted link is Google Drive's, so it goes to the Drive screen.
-pub fn is_drive_link(text: &str) -> bool {
-    to_url(text).is_some_and(|u| u.host_str() == Some("drive.google.com"))
-}
-
 fn to_url(text: &str) -> Option<Url> {
     let text = text.trim();
     let full = if text.contains("://") {
@@ -185,13 +180,5 @@ mod tests {
             let error = parse(&link).expect_err(&link);
             assert!(error.contains(says), "{link}: {error}");
         }
-    }
-
-    #[test]
-    fn knows_a_drive_link() {
-        assert!(is_drive_link("https://drive.google.com/file/d/x/view"));
-        assert!(!is_drive_link(
-            "https://youtube.com/watch?v=drive.google.com"
-        ));
     }
 }

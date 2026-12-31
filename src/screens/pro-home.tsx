@@ -35,7 +35,7 @@ export function ProHome() {
         <div className={cn("flex flex-col gap-0.5", compact && "min-w-0 flex-[1_1_260px]")}>
           <span className="text-[15px] font-semibold">Drop files or paste a link</span>
           <span className="text-[13px] text-muted-foreground">
-            Videos, images, folders, YouTube or Twitch links. Ctrl+V works anywhere.
+            Videos, images, folders, YouTube, Twitch or Google Drive links. Ctrl+V works anywhere.
           </span>
         </div>
         <div className="flex gap-2">

@@ -235,7 +235,10 @@ fn safe_to_open(path: &std::path::Path) -> bool {
 #[tauri::command]
 fn open_job_output(app: AppHandle, queue: State<Arc<Queue>>, id: String) -> Result<(), String> {
     let path = queue.output(&id)?;
-    if !safe_to_open(&path) {
+    // A Mac app is a folder too, so a folder with an ending is only shown.
+    let plain_folder =
+        path.is_dir() && (cfg!(not(target_os = "macos")) || path.extension().is_none());
+    if !plain_folder && !safe_to_open(&path) {
         return Err("That kind of file isn't opened from here. Use Show in folder instead.".into());
     }
     app.opener()
@@ -635,7 +638,6 @@ pub fn run() {
             drive::drive_sign_in,
             drive::drive_cancel_sign_in,
             drive::drive_sign_out,
-            drive::is_drive_link,
             drive::drive_scan,
             drive::drive_stop_scan,
             drive::drive_start,

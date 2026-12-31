@@ -369,7 +369,9 @@ impl Api {
     pub async fn walk(&self, root: &Node, found: Arc<AtomicUsize>) -> Result<Vec<Node>, ApiError> {
         let turns = Arc::new(Semaphore::new(AT_ONCE));
         let mut nodes: Vec<Node> = Vec::new();
-        let mut reading: JoinSet<(Option<usize>, Result<Vec<Node>, ApiError>)> = JoinSet::new();
+        /// Which node was read, and what's in it.
+        type Read = (Option<usize>, Result<Vec<Node>, ApiError>);
+        let mut reading: JoinSet<Read> = JoinSet::new();
         let read = |reading: &mut JoinSet<_>, at: Option<usize>, folder: &Node| {
             let (api, turns) = (self.clone(), Arc::clone(&turns));
             let (id, key) = (folder.id.clone(), folder.resource_key.clone());

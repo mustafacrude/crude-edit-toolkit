@@ -2,12 +2,15 @@ import {
   ChevronDown,
   Copy,
   FolderOpen,
+  ListTree,
   Play,
   RotateCcw,
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ACTIVE } from "@/lib/jobs";
+import { useAppNav } from "@/lib/app-nav";
+import { DRIVE_MODULE } from "@/lib/drive";
 import { clock, ago, fileName } from "@/lib/format";
 import {
   cancelJob,
@@ -75,6 +78,8 @@ function statusLine(job: Job): ReactNode {
 export function JobCard({ job, roomy = false }: { job: Job; roomy?: boolean }) {
   const [open, setOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const { openDriveJob } = useAppNav();
+  const isDrive = job.module === DRIVE_MODULE;
   const active = ACTIVE.has(job.status);
   const failed = job.status === "failed" || job.status === "interrupted";
   // A done job's error is a warning: part of a playlist didn't download.
@@ -170,14 +175,24 @@ export function JobCard({ job, roomy = false }: { job: Job; roomy?: boolean }) {
         )}
         {(failed ||
           job.status === "cancelled" ||
-          (warning && job.outputs.length > 0)) && (
+          (warning && job.outputs.length > 0 && !isDrive)) && (
           <Button
             variant="outline"
             size="xs"
             onClick={act(() => retryJob(job.id))}
           >
             <RotateCcw />
-            Retry
+            {isDrive ? "Resume" : "Retry"}
+          </Button>
+        )}
+        {isDrive && (
+          <Button
+            variant="ghost"
+            size="xs"
+            onClick={() => openDriveJob(job.id, job.inputs[0])}
+          >
+            <ListTree />
+            Files
           </Button>
         )}
         {(failed || warning) && <FixButton job={job} />}

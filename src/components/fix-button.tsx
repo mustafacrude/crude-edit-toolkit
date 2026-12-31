@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 const LABELS: Record<SettingsSection, string> = {
   signin: "Set up sign-in",
   downloads: "Choose another folder",
+  drive: "Set up Google Drive",
   encoding: "Open encoding settings",
   performance: "Open performance settings",
   tools: "Check the tools",

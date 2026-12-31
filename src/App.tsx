@@ -1,6 +1,7 @@
 import { ArrowLeft } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AppNavProvider } from "@/lib/app-nav";
+import { isDriveLink } from "@/lib/drive";
 import { IntakeProvider } from "@/lib/intake";
 import { ACTIVE, useJobs } from "@/lib/jobs";
 import { SHOWS_QUEUE, type Screen } from "@/lib/nav";
@@ -13,6 +14,7 @@ import { QueueRail } from "@/components/queue-rail";
 import { TopBar } from "@/components/top-bar";
 import { Button } from "@/components/ui/button";
 import { Download } from "@/screens/download";
+import { DriveScreen } from "@/screens/drive";
 import { DownloadFlow } from "@/screens/simple/download-flow";
 import { FixVideoFlow } from "@/screens/simple/fix-video-flow";
 import { ImagesFlow } from "@/screens/simple/images-flow";
@@ -31,7 +33,11 @@ export default function App() {
   const [settingsSection, setSettingsSection] =
     useState<SettingsSection | null>(null);
   // The nonce remounts the Download screen even when the same link is opened twice.
-  const [download, setDownload] = useState({ url: "", nonce: 0 });
+  const [download, setDownload] = useState<{
+    url: string;
+    driveJob: string | null;
+    nonce: number;
+  }>({ url: "", driveJob: null, nonce: 0 });
 
   // Simple mode keeps its home uncluttered: its own "Recently finished" list covers
   // what's done, so the queue only appears while something runs or has failed.
@@ -53,7 +59,8 @@ export default function App() {
     navigate: (to: Screen) => {
       setSettingsSection(null);
       // A link opened with "More options" belongs to that visit only.
-      if (to !== "download") setDownload((d) => ({ ...d, url: "" }));
+      if (to !== "download")
+        setDownload((d) => ({ ...d, url: "", driveJob: null }));
       setScreen(to);
     },
     openSettings: (section: SettingsSection) => {
@@ -63,7 +70,12 @@ export default function App() {
     settingsSection,
     downloadUrl: download.url,
     openDownload: (url: string) => {
-      setDownload((d) => ({ url, nonce: d.nonce + 1 }));
+      setDownload((d) => ({ url, driveJob: null, nonce: d.nonce + 1 }));
+      setScreen("download");
+    },
+    driveJob: download.driveJob,
+    openDriveJob: (id: string, link: string) => {
+      setDownload((d) => ({ url: link, driveJob: id, nonce: d.nonce + 1 }));
       setScreen("download");
     },
   };
@@ -77,6 +89,7 @@ export default function App() {
           mode={mode}
           screen={screen}
           downloadKey={download.nonce}
+          drive={download.driveJob != null || isDriveLink(download.url)}
           blocked={!settings.firstRunDone}
           showQueue={showQueue}
           showBack={showBack}
@@ -95,6 +108,7 @@ function AppLayout({
   mode,
   screen,
   downloadKey,
+  drive,
   blocked,
   showQueue,
   showBack,
@@ -107,6 +121,7 @@ function AppLayout({
   mode: Mode;
   screen: Screen;
   downloadKey: number;
+  drive: boolean;
   /** First-run setup is up: nothing behind it can be reached. */
   blocked: boolean;
   showQueue: boolean;
@@ -148,6 +163,7 @@ function AppLayout({
             screen={screen}
             mode={mode}
             downloadKey={downloadKey}
+            drive={drive}
             onNavigate={setScreen}
           />
         </main>
@@ -200,11 +216,14 @@ function ScreenView({
   screen,
   mode,
   downloadKey,
+  drive,
   onNavigate,
 }: {
   screen: Screen;
   mode: Mode;
   downloadKey: number;
+  /** The Download screen's link is a Google Drive folder. */
+  drive: boolean;
   onNavigate: (s: Screen) => void;
 }) {
   switch (screen) {
@@ -215,6 +234,7 @@ function ScreenView({
         <ProHome />
       );
     case "download":
+      if (drive) return <DriveScreen key={downloadKey} mode={mode} />;
       return mode === "simple" ? (
         <DownloadFlow key={downloadKey} />
       ) : (

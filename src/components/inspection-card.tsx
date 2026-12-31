@@ -2,6 +2,7 @@ import {
   Check,
   ChevronDown,
   Download as DownloadIcon,
+  FolderOpen,
   Image as ImageIcon,
   ImageDown,
   Link2,
@@ -10,6 +11,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAppNav } from "@/lib/app-nav";
+import { isDriveLink } from "@/lib/drive";
 import { bytes, clock, fileName, siteName } from "@/lib/format";
 import type { IntakeItem } from "@/lib/intake";
 import { START_FAILED, useJobs } from "@/lib/jobs";
@@ -41,6 +43,8 @@ export function IntakeCard({
   onRemove: () => void;
 }) {
   if (item.type === "link") {
+    if (isDriveLink(item.url))
+      return <DriveCard url={item.url} onRemove={onRemove} />;
     return isImageLink(item.url) ? (
       <ImageCard
         label={item.url}
@@ -83,6 +87,33 @@ export function IntakeCard({
     );
   }
   return <InspectionView inspection={item.inspection} onRemove={onRemove} />;
+}
+
+/** A pasted Google Drive link: the Drive screen reads the folder and does the rest. */
+function DriveCard({ url, onRemove }: { url: string; onRemove: () => void }) {
+  const { openDownload } = useAppNav();
+  return (
+    <Shell onRemove={onRemove}>
+      <Title name="Google Drive folder" />
+      <div className="flex min-w-0 items-center gap-1.5 text-xs text-faint">
+        <Link2 className="size-3.5 shrink-0" aria-hidden />
+        <span className="truncate selectable" title={url}>
+          {url}
+        </span>
+      </div>
+      <Button
+        size="sm"
+        className="self-start"
+        onClick={() => {
+          onRemove();
+          openDownload(url);
+        }}
+      >
+        <FolderOpen />
+        See what's in it
+      </Button>
+    </Shell>
+  );
 }
 
 /** A pasted link: fetches its details, then offers a one-click download with the defaults. */
